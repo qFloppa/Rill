@@ -7,6 +7,11 @@ import type { StreamRow } from "./domain";
 
 export const legacyRuntimeHash =
   "0xf2c103e279572ac31806764e3b405b9e4c43651d3d4ac3356d818d0b21cc9b27";
+// QMS Testnet redeployment, reproduced from RillStream.sol compiled as rill.sol
+// with solc 0.8.38, Osaka, the optimizer disabled, and IPFS metadata.
+const qmsRedeploymentRuntimeHash =
+  "0x9ddefbe1978c5376b16910bb9088b51ffd5a44224fc2a1d42e97a38aaf3a8471";
+
 export async function inspectContract(address: string, blockNumber?: bigint) {
   if (!isAddress(address))
     throw new Error("The configured stream contract address is invalid.");
@@ -20,7 +25,11 @@ export async function inspectContract(address: string, blockNumber?: bigint) {
     );
   const hash = code ? keccak256(code) : undefined;
   const version =
-    hash === rillRuntimeHash ? 2 : hash === legacyRuntimeHash ? 1 : undefined;
+    hash === rillRuntimeHash || hash === qmsRedeploymentRuntimeHash
+      ? 2
+      : hash === legacyRuntimeHash
+        ? 1
+        : undefined;
   if (!version)
     throw new Error(
       "This address is not a verified Rill contract on this network.",
