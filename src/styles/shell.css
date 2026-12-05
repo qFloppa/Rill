@@ -278,11 +278,6 @@ nav a.selected {
   justify-content: space-between;
   font-size: 11px;
 }
-.rail-bottom > .text-link {
-  padding: 0 8px;
-  margin-bottom: 22px;
-  font-size: 10px;
-}
 .network {
   border-top: 1px solid var(--rule);
   padding: 24px 8px 0;

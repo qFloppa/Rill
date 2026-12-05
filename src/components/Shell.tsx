@@ -101,9 +101,6 @@ export function Shell({
             How streams work
             <ArrowUpRight size={14} />
           </button>
-          <a className="text-link small" href="#/setup">
-            Deployment setup
-          </a>
           <span className="network">
             <i />
             {chain.name}
