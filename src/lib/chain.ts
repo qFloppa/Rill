@@ -165,13 +165,28 @@ export async function readEvents(
   id?: bigint,
 ) {
   const fromBlock = toBlock >= 1999n ? toBlock - 1999n : 0n;
-  const logs = await client.getContractEvents({
-    address,
-    abi: rillAbi,
-    fromBlock,
-    toBlock,
-    strict: true,
-  });
+  // QMS Testnet's public RPC limits the size of each log query.
+  const blocksPerRequest = 100n;
+  const concurrentRequests = 4;
+  const ranges = [];
+  for (let start = fromBlock; start <= toBlock; start += blocksPerRequest) {
+    const end = start + blocksPerRequest - 1n;
+    ranges.push({ fromBlock: start, toBlock: end < toBlock ? end : toBlock });
+  }
+  const logs = [];
+  for (let i = 0; i < ranges.length; i += concurrentRequests) {
+    const results = await Promise.all(
+      ranges.slice(i, i + concurrentRequests).map((range) =>
+        client.getContractEvents({
+          address,
+          abi: rillAbi,
+          ...range,
+          strict: true,
+        }),
+      ),
+    );
+    logs.push(...results.flat());
+  }
   const candidates = logs.filter(
     (log) => id === undefined || log.args.streamId === id,
   );
