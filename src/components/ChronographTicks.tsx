@@ -57,10 +57,8 @@ export function ChronographTicks({
 
   const tooltip =
     hovered !== null && inspect ? inspect(hovered, ticks[hovered]) : null;
-  const tooltipLeft =
-    hovered !== null
-      ? Math.min(86, Math.max(14, ((hovered + 0.5) / count) * 100))
-      : 50;
+  const tooltipPct =
+    hovered !== null ? ((hovered + 0.5) / count) * 100 : 50;
 
   function handlePointerMove(event: React.PointerEvent<HTMLDivElement>) {
     if (!inspect || event.pointerType === "touch") return;
@@ -82,16 +80,18 @@ export function ChronographTicks({
           <motion.div
             key="chronograph-tooltip"
             className="chronograph-tooltip"
-            style={{ left: `${tooltipLeft}%` }}
-            initial={{ opacity: 0, y: 5, scale: 0.95 }}
+            style={{ left: `${tooltipPct}%` }}
+            initial={{ opacity: 0, x: `${-tooltipPct}%`, y: 5, scale: 0.95 }}
             animate={{
               opacity: 1,
+              x: `${-tooltipPct}%`,
               y: 0,
               scale: 1,
               transition: { duration: 0.14, ease: [0.23, 1, 0.32, 1] },
             }}
             exit={{
               opacity: 0,
+              x: `${-tooltipPct}%`,
               y: 3,
               scale: 0.96,
               transition: { duration: 0.1, ease: "easeOut" },

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { CSSProperties } from "react";
 import { AnimatePresence } from "motion/react";
 import {
   ArrowUpRight,
@@ -372,7 +373,14 @@ export function Batch() {
             Individual streams.
           </h2>
           <p className="small muted summary-label">Total to fund</p>
-          <p className="payment-amount">
+          <p
+            className="payment-amount"
+            style={
+              {
+                "--amount-chars": formatAmount(total).length,
+              } as CSSProperties
+            }
+          >
             {formatAmount(total)} <span>QMS</span>
           </p>
           {wallet.account ? (

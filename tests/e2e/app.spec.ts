@@ -916,3 +916,176 @@ test("loading older activity retains history while new blocks add new payments",
     page.getByRole("link", { name: "Stream funded", exact: true }),
   ).toHaveCount(2);
 });
+
+test("long decimal amounts stay within card and layout boundaries across the app", async ({
+  page,
+}) => {
+  await injectWallet(page);
+  const sendAndConfirm = async (tx: Record<string, unknown>) => {
+    const hash = await rpc("eth_sendTransaction", [tx]);
+    await expect
+      .poll(
+        async () => (await rpc("eth_getTransactionReceipt", [hash]))?.status,
+      )
+      .toBe("0x1");
+  };
+  // Create a stream of 0.00002342332 QMS (23423320000000 wei) and another of 7 wei (18 decimals)
+  await sendAndConfirm({
+    from: config.accounts[0],
+    to: config.contract,
+    value: `0x${(23423320000000n).toString(16)}`,
+    gas: "0x7a120",
+    data: encodeFunctionData({
+      abi: rillAbi,
+      functionName: "createStream",
+      args: [config.accounts[0], 60n],
+    }),
+  });
+  await sendAndConfirm({
+    from: config.accounts[0],
+    to: config.contract,
+    value: `0x${(7n).toString(16)}`,
+    gas: "0x7a120",
+    data: encodeFunctionData({
+      abi: rillAbi,
+      functionName: "createStream",
+      args: [config.accounts[0], 60n],
+    }),
+  });
+  // Also create an outgoing stream of 0.00002342332 QMS to another recipient so "Committed to others" shows a long decimal
+  await sendAndConfirm({
+    from: config.accounts[0],
+    to: config.contract,
+    value: `0x${(23423320000000n).toString(16)}`,
+    gas: "0x7a120",
+    data: encodeFunctionData({
+      abi: rillAbi,
+      functionName: "createStream",
+      args: [config.accounts[1], 3600n],
+    }),
+  });
+  const latest = await rpc("eth_getBlockByNumber", ["latest", false]);
+  await rpc("evm_setNextBlockTimestamp", [Number(latest.timestamp) + 65]);
+  await rpc("evm_mine");
+
+  const assertContained = async (
+    containerSelector: string,
+    childSelector: string,
+  ) => {
+    const violations = await page.evaluate(
+      ({ containerSelector, childSelector }) => {
+        const issues: string[] = [];
+        for (const container of document.querySelectorAll(containerSelector)) {
+          const cRect = container.getBoundingClientRect();
+          if (cRect.width === 0) continue;
+          for (const child of container.querySelectorAll(childSelector)) {
+            const r = child.getBoundingClientRect();
+            if (r.width === 0) continue;
+            if (r.right > cRect.right + 1 || r.left < cRect.left - 1) {
+              issues.push(
+                `${childSelector} (${Math.round(r.left)}..${Math.round(r.right)}) overflowed ${containerSelector} (${Math.round(cRect.left)}..${Math.round(cRect.right)}) text="${child.textContent?.trim()}"`,
+              );
+            }
+          }
+        }
+        return issues;
+      },
+      { containerSelector, childSelector },
+    );
+    expect(violations).toEqual([]);
+  };
+
+  const assertNoPageOverflow = async () => {
+    const info = await page.evaluate(() => {
+      const cw = document.documentElement.clientWidth;
+      const offenders: string[] = [];
+      for (const el of document.querySelectorAll("*")) {
+        const r = el.getBoundingClientRect();
+        if (r.right > cw + 1) {
+          offenders.push(
+            `${el.tagName.toLowerCase()}.${[...el.classList].join(".")} right=${Math.round(r.right)} cw=${cw} text=${JSON.stringify(el.textContent?.trim().slice(0, 40))}`,
+          );
+        }
+      }
+      return {
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: cw,
+        offenders: offenders.slice(0, 10),
+      };
+    });
+    expect(info.offenders).toEqual([]);
+    expect(info.scrollWidth).toBe(info.clientWidth);
+  };
+
+  const viewports = [
+    { width: 1440, height: 1000 },
+    { width: 1201, height: 900 },
+    { width: 375, height: 812 },
+  ];
+
+  await page.goto("/");
+  await connect(page);
+
+  // Dashboard
+  await page.goto("/#/");
+  await expect(page.getByTestId("available-total")).toContainText(
+    "0.000023423320000007",
+  );
+  for (const vp of viewports) {
+    await page.setViewportSize(vp);
+    await assertNoPageOverflow();
+    await assertContained(".metric", "p, .rolling-number, .odometer-digit");
+    await assertContained(".dashboard-stream", ".dashboard-stream-value, strong");
+    await assertContained(".ending-row", "span, strong");
+  }
+
+  // StreamDetail (stream #1: 0.00002342332, stream #2: 0.000000000000000007)
+  for (const streamId of [1, 2]) {
+    await page.goto(`/#/streams/${streamId}`);
+    await expect(page.getByTestId("available")).toBeVisible();
+    for (const vp of viewports) {
+      await page.setViewportSize(vp);
+      await assertNoPageOverflow();
+      await assertContained(
+        ".withdraw-card",
+        ".available-amount, .rolling-number, .odometer-digit",
+      );
+      await assertContained(".stream-timeline", ".stream-balances, dd");
+      await assertContained(".activity-section", ".activity-row, .activity-amount");
+    }
+  }
+
+  // Withdraw review dialog with long decimal
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.getByRole("button", { name: "Withdraw QMS", exact: true }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await assertContained(".dialog-panel", ".review-amount");
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+
+  // Streams list
+  await page.goto("/#/streams");
+  await expect(page.locator(".stream-row").first()).toBeVisible();
+  for (const vp of viewports) {
+    await page.setViewportSize(vp);
+    await assertNoPageOverflow();
+    await assertContained(".streams-table", ".stream-row, .stream-row-money, strong");
+  }
+
+  // Create preview with long decimal
+  await page.goto("/#/create");
+  await page.getByLabel("Total payment").fill("0.000023423320000007");
+  for (const vp of viewports) {
+    await page.setViewportSize(vp);
+    await assertNoPageOverflow();
+    await assertContained(".payment-preview", ".payment-amount");
+  }
+
+  // Batch summary with long decimal
+  await page.goto("/#/batch");
+  await page.getByLabel("Amount · QMS").first().fill("0.000023423320000007");
+  for (const vp of viewports) {
+    await page.setViewportSize(vp);
+    await assertNoPageOverflow();
+    await assertContained(".payout-summary", ".payment-amount");
+  }
+});

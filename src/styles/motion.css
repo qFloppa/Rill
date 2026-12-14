@@ -98,7 +98,9 @@ textarea:focus-visible {
 /* Rolling chronograph odometer numerals */
 .rolling-number {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
+  max-width: 100%;
   font-variant-numeric: tabular-nums;
   line-height: 1.16;
   transition: color 320ms ease-out;
@@ -224,18 +226,18 @@ textarea:focus-visible {
 .chronograph-tooltip {
   position: absolute;
   bottom: calc(100% + 10px);
-  transform: translateX(-50%);
   z-index: 15;
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
+  max-width: min(100%, 320px);
   padding: 6px 10px;
   border-radius: 8px;
   background: #13243c;
   color: #ffffff;
   font-size: 11px;
   line-height: 1.2;
-  white-space: nowrap;
   box-shadow:
     0 2px 6px rgba(15, 29, 51, 0.2),
     0 10px 24px -4px rgba(15, 29, 51, 0.28);

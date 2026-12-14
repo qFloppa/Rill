@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { CSSProperties } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, ArrowUpRight, Check, Lock, Wallet } from "lucide-react";
 import { isAddress } from "viem";
@@ -475,7 +476,16 @@ export function Create({
             </span>
           </div>
           <p className="small muted">Total payment</p>
-          <p className="payment-amount">{formatAmount(value)} QMS</p>
+          <p
+            className="payment-amount"
+            style={
+              {
+                "--amount-chars": formatAmount(value).length,
+              } as CSSProperties
+            }
+          >
+            {formatAmount(value)} QMS
+          </p>
           <AnimatePresence>
             {nonCancellable && isV3 ? (
               <motion.span

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { CSSProperties } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowDownLeft,
@@ -111,6 +112,12 @@ export function Dashboard() {
   const height = (value: bigint) =>
     peak ? Number((value * 10000n) / peak) / 100 : 0;
 
+  const availableText = summary ? formatAmount(summary.available, 3) : "";
+  const incomingText = summary ? formatAmount(summary.incoming, 3) : "";
+  const outgoingText = summary ? formatAmount(summary.outgoing) : "";
+  const activeText = summary ? summary.active.toString().padStart(2, "0") : "";
+  const claimAllText = formatAmount(summary?.available ?? 0n);
+
   return (
     <>
       <PageHeading
@@ -137,11 +144,13 @@ export function Dashboard() {
               <span>
                 <ArrowDownLeft size={16} /> Available to withdraw
               </span>
-              <p data-testid="available-total">
-                <RollingNumber
-                  value={formatAmount(summary.available, 3)}
-                  flashOnChange
-                />{" "}
+              <p
+                data-testid="available-total"
+                style={
+                  { "--amount-chars": availableText.length } as CSSProperties
+                }
+              >
+                <RollingNumber value={availableText} flashOnChange />{" "}
                 <small>QMS</small>
               </p>
               {data?.version === 3 && claimable.length > 1 ? (
@@ -163,29 +172,34 @@ export function Dashboard() {
             </section>
             <section className="metric">
               <span>Coming to you</span>
-              <p>
-                <RollingNumber
-                  value={formatAmount(summary.incoming, 3)}
-                  flashOnChange
-                />{" "}
+              <p
+                style={
+                  { "--amount-chars": incomingText.length } as CSSProperties
+                }
+              >
+                <RollingNumber value={incomingText} flashOnChange />{" "}
                 <small>QMS</small>
               </p>
               <small>Still scheduled · incoming</small>
             </section>
             <section className="metric">
               <span>Committed to others</span>
-              <p data-testid="outgoing-total">
-                <RollingNumber
-                  value={formatAmount(summary.outgoing)}
-                  flashOnChange
-                />{" "}
+              <p
+                data-testid="outgoing-total"
+                style={
+                  { "--amount-chars": outgoingText.length } as CSSProperties
+                }
+              >
+                <RollingNumber value={outgoingText} flashOnChange />{" "}
                 <small>QMS</small>
               </p>
               <small>Still scheduled · outgoing</small>
             </section>
             <section className="metric">
               <span>Active streams</span>
-              <p>{summary.active.toString().padStart(2, "0")}</p>
+              <p style={{ "--amount-chars": activeText.length } as CSSProperties}>
+                {activeText}
+              </p>
               <small>{data!.streams.length} total payment records</small>
             </section>
           </div>
@@ -240,23 +254,18 @@ export function Dashboard() {
                 onPointerLeave={() => setHoveredDay(null)}
               >
                 <AnimatePresence>
-                  {hoveredDay !== null && summary.forecast[hoveredDay] ? (
+                  {hoveredDay !== null && summary.forecast[hoveredDay] ? (() => {
+                    const pct =
+                      ((hoveredDay + 0.5) / summary.forecast.length) * 100;
+                    return (
                     <motion.div
                       key="forecast-popover"
                       className="forecast-popover"
-                      style={{
-                        left: `${Math.min(
-                          84,
-                          Math.max(
-                            16,
-                            ((hoveredDay + 0.5) / summary.forecast.length) *
-                              100,
-                          ),
-                        )}%`,
-                      }}
-                      initial={{ opacity: 0, y: 6, scale: 0.96 }}
+                      style={{ left: `${pct}%` }}
+                      initial={{ opacity: 0, x: `${-pct}%`, y: 6, scale: 0.96 }}
                       animate={{
                         opacity: 1,
+                        x: `${-pct}%`,
                         y: 0,
                         scale: 1,
                         transition: {
@@ -266,6 +275,7 @@ export function Dashboard() {
                       }}
                       exit={{
                         opacity: 0,
+                        x: `${-pct}%`,
                         y: 3,
                         scale: 0.96,
                         transition: { duration: 0.1, ease: "easeOut" },
@@ -309,7 +319,8 @@ export function Dashboard() {
                         </strong>
                       </div>
                     </motion.div>
-                  ) : null}
+                    );
+                  })() : null}
                 </AnimatePresence>
                 {summary.forecast.map((day, index) => (
                   <div
@@ -548,8 +559,11 @@ export function Dashboard() {
             review={review}
             onClose={() => setReview(undefined)}
           >
-            <p className="review-amount">
-              {formatAmount(summary?.available ?? 0n)}{" "}
+            <p
+              className="review-amount"
+              style={{ "--amount-chars": claimAllText.length } as CSSProperties}
+            >
+              {claimAllText}{" "}
               <span>QMS across {claimable.length} streams</span>
             </p>
           </ReviewDialog>

@@ -10,6 +10,7 @@
   -webkit-backdrop-filter: blur(6px);
 }
 .dialog-panel {
+  container-type: inline-size;
   position: relative;
   border: 1px solid rgba(226, 231, 240, 0.9);
   border-radius: 16px;
@@ -36,6 +37,7 @@
 .dialog-panel > p {
   margin: 16px 0;
   line-height: 1.65;
+  overflow-wrap: anywhere;
 }
 .dialog-panel > .primary,
 .dialog-panel > .secondary {
@@ -76,8 +78,14 @@
   text-align: left;
 }
 .review-amount {
-  font-size: 40px;
-  letter-spacing: -1px;
+  --review-font-max: 40px;
+  font-size: clamp(
+    18px,
+    calc((100cqi - 60px) / (var(--amount-chars, 7) * 0.65)),
+    var(--review-font-max)
+  );
+  letter-spacing: -0.025em;
+  max-width: 100%;
   overflow-wrap: anywhere;
 }
 .review-amount > span {
@@ -110,7 +118,7 @@
     margin-bottom: 18px;
   }
   .review-amount {
-    font-size: 34px;
+    --review-font-max: 34px;
   }
   .dialog-panel .facts {
     font-size: 12px;

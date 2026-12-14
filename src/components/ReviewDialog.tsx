@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { formatUnits } from "viem";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { useRill } from "../context/RillContext";
 import type { Review } from "../context/RillContext";
 import { chain } from "../lib/config";
@@ -38,7 +38,14 @@ export function ReviewDialog({
     <Dialog title={title} onClose={onClose}>
       {review.action === "create" ? (
         <>
-          <p className="review-amount">
+          <p
+            className="review-amount"
+            style={
+              {
+                "--amount-chars": formatUnits(review.value ?? 0n, 18).length,
+              } as CSSProperties
+            }
+          >
             {formatUnits(review.value ?? 0n, 18)} <span>QMS</span>
           </p>
           {review.label ? <p className="review-name">{review.label}</p> : null}
@@ -98,7 +105,14 @@ export function ReviewDialog({
       ) : null}
       {review.action === "batch" ? (
         <>
-          <p className="review-amount">
+          <p
+            className="review-amount"
+            style={
+              {
+                "--amount-chars": formatAmount(review.value ?? 0n).length,
+              } as CSSProperties
+            }
+          >
             {formatAmount(review.value ?? 0n)} <span>QMS total</span>
           </p>
           <p className="small muted">

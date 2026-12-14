@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { CSSProperties } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowDownLeft, ArrowUpRight, Search } from "lucide-react";
 import { useRill } from "../context/RillContext";
@@ -387,7 +388,14 @@ export function Streams({ initialFilter = "All" }: { initialFilter?: string }) {
             review={review}
             onClose={() => setReview(undefined)}
           >
-            <p className="review-amount">
+            <p
+              className="review-amount"
+              style={
+                {
+                  "--amount-chars": formatAmount(claimableTotal).length,
+                } as CSSProperties
+              }
+            >
               {formatAmount(claimableTotal)}{" "}
               <span>QMS across {claimable.length} streams</span>
             </p>

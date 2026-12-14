@@ -297,7 +297,7 @@ summary:focus-visible {
   margin-top: 28px;
 }
 .payout-summary .payment-amount {
-  font-size: 34px;
+  --payment-font-max: 34px;
   margin: 4px 0 14px;
 }
 .payment-amount > span {
@@ -318,6 +318,7 @@ summary:focus-visible {
 }
 .payout-summary p.small {
   line-height: 1.7;
+  overflow-wrap: anywhere;
 }
 .summary-rule {
   border-top: 1px solid var(--rule);
@@ -373,7 +374,10 @@ dialog textarea {
   margin-bottom: 28px;
 }
 .metric {
+  container-type: inline-size;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
   border: 1px solid #dfe5f0;
   border-radius: 14px;
   padding: 22px 20px;
@@ -396,10 +400,22 @@ dialog textarea {
   color: var(--muted);
 }
 .metric p {
+  --metric-font-max: clamp(25px, 2.25vw, 34px);
   margin: 14px 0 13px;
-  font-size: clamp(25px, 2.25vw, 34px);
+  font-size: clamp(
+    13px,
+    calc((100cqi - 36px) / (var(--amount-chars, 6) * 0.64)),
+    var(--metric-font-max)
+  );
   line-height: 1.2;
-  letter-spacing: -1px;
+  min-height: calc(var(--metric-font-max) * 1.2);
+  letter-spacing: -0.025em;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: center;
+  column-gap: 4px;
+  max-width: 100%;
   overflow-wrap: anywhere;
 }
 .metric p small {
@@ -575,6 +591,7 @@ dialog textarea {
 .ending-row > div > span {
   font-size: 10px;
   color: var(--muted);
+  overflow-wrap: anywhere;
 }
 .ending-row > svg {
   margin-left: auto;
@@ -629,6 +646,11 @@ dialog textarea {
   margin-left: 20px;
   min-width: 100px;
   max-width: 40%;
+}
+.dashboard-stream-value strong {
+  text-align: right;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .portfolio-note {
   margin-top: 16px;
@@ -705,7 +727,7 @@ dialog textarea {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .metric p {
-    font-size: 32px;
+    --metric-font-max: 32px;
   }
   .batch-layout {
     gap: 24px;
@@ -763,8 +785,8 @@ dialog textarea {
     min-height: 30px;
   }
   .metric p {
-    font-size: 25px;
-    letter-spacing: -0.8px;
+    --metric-font-max: 25px;
+    letter-spacing: -0.025em;
     margin-top: 8px;
   }
   .metric > small,
@@ -857,7 +879,7 @@ dialog textarea {
     font-size: 32px;
   }
   .payout-summary .payment-amount {
-    font-size: 36px;
+    --payment-font-max: 36px;
   }
   .template-row {
     gap: 8px;
@@ -1101,6 +1123,10 @@ dialog textarea {
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+}
+.recent-request-row strong,
+.recent-request-row span {
+  overflow-wrap: anywhere;
 }
 .activity-filters {
   margin: 12px 0 16px;

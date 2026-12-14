@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { CSSProperties } from "react";
 import { AnimatePresence } from "motion/react";
 import {
   ArrowUpRight,
@@ -147,6 +148,8 @@ export function StreamDetail({ id }: { id: bigint }) {
     ? "Your wallet"
     : recipientContact?.name ?? shortAddress(stream.recipient);
 
+  const availableText = formatAmount(values.available);
+
   return (
     <>
       <PageHeading
@@ -175,10 +178,13 @@ export function StreamDetail({ id }: { id: bigint }) {
           <section className="withdraw-card">
             <p className="muted">Available to withdraw</p>
             <p
-              className={`available-amount ${formatAmount(values.available).length > 12 ? "long-amount" : ""}`}
+              className="available-amount"
+              style={
+                { "--amount-chars": availableText.length } as CSSProperties
+              }
               data-testid="available"
             >
-              <RollingNumber value={formatAmount(values.available)} flashOnChange />{" "}
+              <RollingNumber value={availableText} flashOnChange />{" "}
               <span>QMS</span>
             </p>
             <div className="withdraw-actions">
@@ -495,8 +501,13 @@ export function StreamDetail({ id }: { id: bigint }) {
                 </p>
               </>
             ) : review.action === "withdraw" ? (
-              <p className="review-amount">
-                {formatAmount(values.available)} <span>QMS available</span>
+              <p
+                className="review-amount"
+                style={
+                  { "--amount-chars": availableText.length } as CSSProperties
+                }
+              >
+                {availableText} <span>QMS available</span>
               </p>
             ) : null}
           </ReviewDialog>

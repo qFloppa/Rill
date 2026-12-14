@@ -10,6 +10,12 @@
 .field > .row-between {
   margin-bottom: 10px;
   min-height: 18px;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.field > .row-between > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .field > .row-between button {
   min-height: 18px;
@@ -130,6 +136,8 @@
   color: var(--error);
 }
 .payment-preview {
+  container-type: inline-size;
+  min-width: 0;
   border: 1px solid #dbe2ee;
   border-radius: 16px;
   background: var(--bg);
@@ -147,9 +155,15 @@
   color: var(--chart);
 }
 .payment-amount {
-  font-size: 31px;
-  letter-spacing: -1px;
+  --payment-font-max: 31px;
+  font-size: clamp(
+    16px,
+    calc((100cqi - 48px) / (var(--amount-chars, 7) * 0.65)),
+    var(--payment-font-max)
+  );
+  letter-spacing: -0.03em;
   margin: 6px 0 24px;
+  max-width: 100%;
   overflow-wrap: anywhere;
 }
 .payment-preview .facts {
@@ -194,19 +208,29 @@
   padding-top: 23px;
 }
 .withdraw-card {
+  container-type: inline-size;
+  min-width: 0;
   background: var(--bg);
   border: 1px solid #dbe2ee;
   box-shadow: var(--shadow-md), var(--inner-highlight);
   border-radius: 16px;
-  padding: 30px 32px 32px;
+  padding: 30px 32px 30px;
   min-height: 244px;
 }
 .available-amount {
-  font-size: 78px;
+  --available-font-max: 78px;
+  --available-unit-reserve: 60px;
+  font-size: clamp(
+    18px,
+    calc((100cqi - var(--available-unit-reserve)) / (var(--amount-chars, 7) * 0.65)),
+    var(--available-font-max)
+  );
   line-height: 1.18;
-  letter-spacing: -3px;
-  margin: 8px 0 26px;
-  white-space: nowrap;
+  letter-spacing: -0.032em;
+  margin: 3px 0 20px;
+  white-space: normal;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .available-amount > span {
   font-size: 19px;
@@ -263,9 +287,12 @@
 }
 .stream-balances {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 24px;
   margin: 25px 0 0;
+}
+.stream-balances > div {
+  min-width: 0;
 }
 .stream-balances dt {
   font-size: 12px;
@@ -274,6 +301,8 @@
 .stream-balances dd {
   font-size: 17px;
   margin: 6px 0 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .stream-facts h2 {
   font-family: inherit;
@@ -323,8 +352,19 @@
   width: 17px;
   display: flex;
 }
+.activity-row > div {
+  min-width: 0;
+}
 .activity-amount {
   margin-left: auto;
+  text-align: right;
+  min-width: 0;
+  max-width: 55%;
+  overflow-wrap: anywhere;
+}
+.activity-row > a,
+.activity-block {
+  flex-shrink: 0;
   white-space: nowrap;
 }
 .activity-row > a {
@@ -396,9 +436,12 @@
   color: var(--muted);
   font-size: 12px;
   margin-left: auto;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .stream-row-money {
-  min-width: 220px;
+  min-width: 160px;
+  max-width: 45%;
   text-align: right;
 }
 .stream-row-icon {
@@ -449,7 +492,7 @@
     gap: 28px;
   }
   .available-amount {
-    font-size: 62px;
+    --available-font-max: 62px;
   }
   .withdraw-actions {
     flex-wrap: wrap;
@@ -550,8 +593,9 @@
     font-size: 13px;
   }
   .available-amount {
-    font-size: 42px;
-    letter-spacing: -2px;
+    --available-font-max: 42px;
+    --available-unit-reserve: 42px;
+    letter-spacing: -0.032em;
     margin: 7px 0 20px;
     line-height: 1.18;
   }
@@ -607,10 +651,12 @@
   }
   .stream-balances dt {
     font-size: 13px;
+    flex-shrink: 0;
   }
   .stream-balances dd {
     margin: 0;
     font-size: 14px;
+    text-align: right;
   }
   .stream-facts {
     border-top: 1px solid var(--rule);
@@ -684,6 +730,7 @@
   }
   .stream-row-money {
     min-width: 0;
+    max-width: 100%;
     width: calc(100% - 35px);
     text-align: left;
   }
@@ -710,13 +757,6 @@
   }
 }
 
-.available-amount {
-  letter-spacing: -3px;
-  margin: 3px 0 20px;
-}
-.withdraw-card {
-  padding-bottom: 30px;
-}
 .page-heading:has(.stream-status) {
   margin-bottom: 32px;
 }
@@ -726,12 +766,6 @@
 .stream-facts .mobile-parties,
 .mobile-cancel {
   display: none;
-}
-.available-amount.long-amount {
-  white-space: normal;
-  font-size: 40px;
-  letter-spacing: -1px;
-  overflow-wrap: anywhere;
 }
 main:has(.detail-layout) + footer {
   margin-top: 12px;
@@ -746,10 +780,6 @@ main:has(.detail-layout) + footer {
   }
   .stream-status {
     top: -46px;
-  }
-  .available-amount {
-    letter-spacing: -2.5px;
-    margin: 7px 0 20px;
   }
   .withdraw-card {
     padding-bottom: 20px;
@@ -771,9 +801,6 @@ main:has(.detail-layout) + footer {
   }
   .mobile-cancel .cancel-action {
     margin-top: 18px;
-  }
-  .available-amount.long-amount {
-    font-size: 27px;
   }
   main:has(.detail-layout) + footer {
     margin-top: 20px;
