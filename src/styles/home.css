@@ -61,6 +61,7 @@
   color: #fff;
 }
 .preview-image-signature svg { width: 33px; height: 33px; }
+.preview-image-signature .rill-mark-accent { opacity: 0.72; }
 .preview-image-signature span { font-size: 10px; letter-spacing: 0.4px; text-shadow: 0 1px 8px #162e2630; }
 .preview-content { padding: 24px 29px 12px; }
 .preview-heading { font-size: 13px; font-weight: 500; }

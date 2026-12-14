@@ -221,19 +221,36 @@ a.primary:active {
   gap: 10px;
   font-family: "DM Sans", sans-serif;
   font-weight: 500;
-  font-size: 41px;
+  font-size: 38px;
   line-height: 1;
-  letter-spacing: -2.5px;
+  letter-spacing: -0.06em;
   align-self: flex-start;
   height: 54px;
+  color: var(--ink);
+}
+.wordmark-text {
+  display: inline-flex;
+  align-items: baseline;
+  transform: translateY(1.5px);
+}
+.wordmark-x {
+  color: var(--accent);
+  letter-spacing: -0.02em;
+  margin-left: 1px;
 }
 .brand-symbol {
   width: 38px;
   height: 38px;
-  padding: 7px;
+  padding: 6px;
   color: #fff;
-  background: var(--ink);
+  background: linear-gradient(155deg, #1e3556 0%, #13243c 100%);
   border-radius: 10px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 2px 6px rgba(18, 35, 59, 0.16);
+}
+.brand-symbol .rill-mark-accent {
+  fill: var(--chart);
 }
 .brand-caption {
   color: var(--muted);
@@ -490,11 +507,11 @@ footer {
   }
   .mobile-logo {
     display: inline-flex;
-    font-size: 32px;
-    letter-spacing: -2px;
+    font-size: 30px;
+    letter-spacing: -0.055em;
     align-self: auto;
   }
-  .mobile-logo .brand-symbol { width: 31px; height: 31px; padding: 6px; border-radius: 8px; }
+  .mobile-logo .brand-symbol { width: 31px; height: 31px; padding: 5px; border-radius: 8px; }
   .breadcrumb {
     display: none;
   }

@@ -91,8 +91,11 @@ export function Shell({
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <a className="wordmark" href="#/">
-          <RillMark className="brand-symbol" /><span>rill</span>
+        <a className="wordmark" href="#/" aria-label="rillX">
+          <RillMark className="brand-symbol" />
+          <span className="wordmark-text" aria-hidden="true">
+            rill<span className="wordmark-x">X</span>
+          </span>
         </a>
         <span className="brand-caption">Contributor payments</span>
         {navigation}
@@ -109,8 +112,11 @@ export function Shell({
       </aside>
       <div className="app-main">
         <header className="app-header">
-          <a className="wordmark mobile-logo" href="#/">
-            <RillMark className="brand-symbol" /><span>rill</span>
+          <a className="wordmark mobile-logo" href="#/" aria-label="rillX">
+            <RillMark className="brand-symbol" />
+            <span className="wordmark-text" aria-hidden="true">
+              rill<span className="wordmark-x">X</span>
+            </span>
           </a>
           <a
             className="breadcrumb"

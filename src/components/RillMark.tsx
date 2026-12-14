@@ -1,8 +1,14 @@
 export function RillMark({ className = "" }: { className?: string }) {
   return (
-    <svg className={className} viewBox="0 0 44 44" fill="currentColor" aria-hidden="true">
-      <path d="M7 37V20C7 11.7 13.7 5 22 5h15v7H22a8 8 0 0 0-8 8v17H7Z" />
-      <path d="M20 37V24c0-5 4-9 9-9h8v7h-8a2 2 0 0 0-2 2v13h-7Z" />
+    <svg
+      className={className}
+      viewBox="0 0 44 44"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <path d="M4 36V19A11 11 0 0 1 15 8h1.75l2.75 5.5H15a5.5 5.5 0 0 0-5.5 5.5v17H4Z" />
+      <path className="rill-mark-accent" d="M34.4 8H40L26.1 36h-5.6L34.4 8Z" />
+      <path d="M20.5 8h5.6L40 36h-5.6L20.5 8Z" />
     </svg>
   );
 }
