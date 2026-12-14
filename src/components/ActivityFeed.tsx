@@ -1,20 +1,37 @@
 import { useEffect, useState } from "react";
-import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  FileDown,
+  KeyRound,
+  ShieldCheck,
+} from "lucide-react";
 import type { Address } from "viem";
 import { readEvents } from "../lib/chain";
 import type { ActivityEvent } from "../lib/chain";
-import { formatAmount } from "../lib/domain";
+import { formatAmount, shortAddress } from "../lib/domain";
+import { downloadTextFile } from "../lib/workspace";
 import { explorerUrl } from "../lib/config";
 import { ErrorNotice } from "./Primitives";
+
+const EVENT_FILTERS = [
+  { id: "all", label: "All" },
+  { id: "created", label: "Funded" },
+  { id: "withdrawal", label: "Withdrawals" },
+  { id: "cancelled", label: "Cancelled" },
+  { id: "transferred", label: "Rotated" },
+] as const;
 
 export function ActivityFeed({
   contract,
   block,
+  finalizedBlock,
   wallet,
   streamId,
 }: {
   contract: Address;
   block: bigint;
+  finalizedBlock?: bigint;
   wallet?: Address;
   streamId?: bigint;
 }) {
@@ -25,6 +42,7 @@ export function ActivityFeed({
     from: bigint;
   }>();
   const [older, setOlder] = useState<bigint>();
+  const [typeFilter, setTypeFilter] = useState<string>("all");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -92,15 +110,65 @@ export function ActivityFeed({
       active = false;
     };
   }, [key, contract, block, wallet, streamId, older, retry]);
-  const events = result?.key === key ? result.events : [];
+  const allEvents = result?.key === key ? result.events : [];
+  const events =
+    typeFilter === "all"
+      ? allEvents
+      : allEvents.filter((event) => event.eventType === typeFilter);
+
+  function exportCsv() {
+    const header = "block,event,stream_id,amount_qms,tx_hash,pq_finalized";
+    const lines = events.map((event) =>
+      [
+        event.blockNumber.toString(),
+        event.name,
+        event.streamId.toString(),
+        formatAmount(event.amount, 18),
+        event.hash,
+        finalizedBlock !== undefined && event.blockNumber <= finalizedBlock
+          ? "yes"
+          : "no",
+      ].join(","),
+    );
+    downloadTextFile(
+      streamId ? `rill-stream-${streamId}-activity.csv` : "rill-activity.csv",
+      [header, ...lines].join("\n"),
+    );
+  }
+
   return (
     <section className="activity-section">
       <div className="row-between">
         <h2>Activity</h2>
-        <span className="small muted">
-          {streamId ? "This stream" : "Your wallet"}
-        </span>
+        <div className="heading-actions">
+          {events.length ? (
+            <button
+              type="button"
+              className="text-button"
+              onClick={exportCsv}
+            >
+              <FileDown size={14} /> Export CSV
+            </button>
+          ) : null}
+          <span className="small muted">
+            {streamId ? "This stream" : "Your wallet"}
+          </span>
+        </div>
       </div>
+      {allEvents.length > 0 ? (
+        <div className="filter-tabs activity-filters" aria-label="Filter activity">
+          {EVENT_FILTERS.map((item) => (
+            <button
+              type="button"
+              key={item.id}
+              aria-pressed={typeFilter === item.id}
+              onClick={() => setTypeFilter(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
       {error ? (
         <ErrorNotice
           message={error}
@@ -109,23 +177,33 @@ export function ActivityFeed({
       ) : null}
       {events.map((event) => {
         const url = explorerUrl("tx", event.hash);
+        const pqFinalized =
+          finalizedBlock !== undefined && event.blockNumber <= finalizedBlock;
         return (
           <div className="activity-row" key={`${event.hash}:${event.index}`}>
             <span className="activity-icon">
-              {event.name === "Withdrawal" ? (
+              {event.eventType === "withdrawal" ? (
                 <ArrowDownLeft size={17} />
+              ) : event.eventType === "transferred" ? (
+                <KeyRound size={16} />
               ) : (
                 <ArrowUpRight size={17} />
               )}
             </span>
             <div>
-              <a href={`#/streams/${event.streamId}`}>{event.name}</a>
+              <a href={`#/streams/${event.streamId}`}>
+                {event.name}
+                {!streamId ? ` · #${event.streamId.toString()}` : ""}
+              </a>
               <span className="mobile-block small muted">
                 Block {event.blockNumber.toString()}
+                {pqFinalized ? " · PQ-finalized" : ""}
               </span>
             </div>
             <span className="activity-amount">
-              {formatAmount(event.amount)} QMS
+              {event.eventType === "transferred" && event.detail
+                ? `→ ${shortAddress(event.detail)}`
+                : `${formatAmount(event.amount)} QMS`}
             </span>
             {url ? (
               <a
@@ -135,10 +213,24 @@ export function ActivityFeed({
                 target="_blank"
                 rel="noreferrer"
               >
+                {pqFinalized ? (
+                  <ShieldCheck
+                    size={13}
+                    className="pq-icon"
+                    aria-label="PQ-finalized"
+                  />
+                ) : null}{" "}
                 Block {event.blockNumber.toString()} <ArrowUpRight size={12} />
               </a>
             ) : (
               <span className="small muted activity-block" title={event.hash}>
+                {pqFinalized ? (
+                  <ShieldCheck
+                    size={13}
+                    className="pq-icon"
+                    aria-label="PQ-finalized"
+                  />
+                ) : null}{" "}
                 Block {event.blockNumber.toString()}
               </span>
             )}
@@ -149,7 +241,9 @@ export function ActivityFeed({
         <p className="muted">
           {loading
             ? "Reading onchain activity…"
-            : "No activity in this block range."}
+            : allEvents.length
+              ? "No matching events in this filter."
+              : "No activity in this block range."}
         </p>
       ) : null}
       {result?.from ? (

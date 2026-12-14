@@ -1,7 +1,14 @@
 import { isAddress } from "viem";
 import type { Address, Hash } from "viem";
 import { sameAddress } from "./domain.ts";
-export type Action = "create" | "batch" | "withdraw" | "cancel" | "deploy";
+export type Action =
+  | "create"
+  | "batch"
+  | "withdraw"
+  | "withdrawMany"
+  | "cancel"
+  | "transferRecipient"
+  | "deploy";
 export type Pending = {
   hash: Hash;
   chainId: number;
@@ -10,6 +17,8 @@ export type Pending = {
   action: Action;
   submittedAt: number;
   streamId?: string;
+  streamIds?: string[];
+  newRecipient?: Address;
   intentChanged?: boolean;
   data?: `0x${string}`;
   value?: string;
@@ -51,11 +60,23 @@ export function parsePending(raw: string | null): Pending[] {
         isAddress(item.wallet) &&
         Number.isSafeInteger(item.chainId) &&
         item.chainId > 0 &&
-        ["create", "batch", "withdraw", "cancel", "deploy"].includes(
-          item.action,
-        ) &&
+        [
+          "create",
+          "batch",
+          "withdraw",
+          "withdrawMany",
+          "cancel",
+          "transferRecipient",
+          "deploy",
+        ].includes(item.action) &&
         Number.isFinite(item.submittedAt) &&
         (item.streamId === undefined || /^\d+$/.test(item.streamId)) &&
+        (item.streamIds === undefined ||
+          (Array.isArray(item.streamIds) &&
+            item.streamIds.every(
+              (id: unknown) => typeof id === "string" && /^\d+$/.test(id),
+            ))) &&
+        (item.newRecipient === undefined || isAddress(item.newRecipient)) &&
         (item.data === undefined || /^0x(?:[0-9a-f]{2})*$/i.test(item.data)) &&
         (item.value === undefined || /^\d+$/.test(item.value)) &&
         (item.action !== "batch" ||
@@ -80,7 +101,8 @@ export function receiptState(receipt?: {
 }
 export function friendlyError(error: unknown): string {
   let current = error as
-    { code?: number; message?: string; cause?: unknown } | undefined;
+    | { code?: number; message?: string; cause?: unknown }
+    | undefined;
   for (
     let i = 0;
     current && i < 8;

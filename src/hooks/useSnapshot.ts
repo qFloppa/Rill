@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Address } from "viem";
+import { client } from "../lib/config";
 import { readSnapshot } from "../lib/chain";
 import type { Snapshot } from "../lib/chain";
 
@@ -16,16 +17,28 @@ export function useSnapshot(
     error?: string;
   }>();
   const [refreshIndex, refresh] = useState(0);
-  const refreshNow = useCallback(() => refresh((value) => value + 1), []);
+  const lastBlock = useRef<{ key: string; block?: bigint }>({ key });
+  const refreshNow = useCallback(() => {
+    lastBlock.current = { key, block: undefined };
+    refresh((value) => value + 1);
+  }, [key]);
   useEffect(() => {
     let active = true,
       running = false;
-    const update = async () => {
+    lastBlock.current = { key, block: undefined };
+    const update = async (force = false) => {
       if (running) return;
       running = true;
       try {
+        if (!force && lastBlock.current.key === key && lastBlock.current.block !== undefined) {
+          const current = await client.getBlockNumber();
+          if (current === lastBlock.current.block) return;
+        }
         const data = await readSnapshot(contract, wallet, page, id);
-        if (active) setResult({ key, data });
+        if (active) {
+          lastBlock.current = { key, block: data.blockNumber };
+          setResult({ key, data });
+        }
       } catch (error) {
         if (active)
           setResult({
@@ -39,17 +52,18 @@ export function useSnapshot(
         running = false;
       }
     };
-    void update();
+    void update(true);
     const timer = setInterval(() => {
-      if (!document.hidden) void update();
-    }, 2000);
-    window.addEventListener("focus", update);
-    document.addEventListener("visibilitychange", update);
+      if (!document.hidden) void update(false);
+    }, 3000);
+    const onFocus = () => void update(true);
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
     return () => {
       active = false;
       clearInterval(timer);
-      window.removeEventListener("focus", update);
-      document.removeEventListener("visibilitychange", update);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
     };
   }, [key, contract, wallet, page, id, refreshIndex]);
   return {

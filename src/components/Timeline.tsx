@@ -1,4 +1,4 @@
-import { accounting, formatAmount } from "../lib/domain";
+import { accounting, formatAmount, formatRemaining } from "../lib/domain";
 import type { Stream } from "../lib/domain";
 
 export function Timeline({
@@ -10,6 +10,8 @@ export function Timeline({
 }) {
   const values = accounting(stream, timestamp);
   const duration = stream.endTime - stream.startTime;
+  const startsIn =
+    timestamp < stream.startTime ? Number(stream.startTime - timestamp) : 0;
   const remaining =
     timestamp < stream.endTime ? Number(stream.endTime - timestamp) : 0;
   const ticks = Array.from({ length: 60 }, (_, i) => {
@@ -22,6 +24,10 @@ export function Timeline({
   });
   function timeLabel(value: bigint) {
     const seconds = Number(value);
+    if (duration >= 172800n) {
+      const days = Math.round((seconds / 86400) * 10) / 10;
+      return days === 0 ? "Day 0" : `Day ${days}`;
+    }
     return seconds >= 3600
       ? `${Math.floor(seconds / 3600)}h`
       : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
@@ -35,11 +41,11 @@ export function Timeline({
         <span className="small accent">
           {stream.cancelledAt
             ? "Accrual stopped"
-            : remaining
-              ? remaining < 60
-                ? `${remaining} seconds left`
-                : `${Math.ceil(remaining / 60)} minutes left`
-              : "Fully unlocked"}
+            : startsIn
+              ? `Starts in ${formatRemaining(startsIn)}`
+              : remaining
+                ? `${formatRemaining(remaining)} left`
+                : "Fully unlocked"}
         </span>
       </div>
       <div className="timeline-bars" aria-label="Confirmed payment timeline">

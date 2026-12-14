@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -5,9 +6,11 @@ import {
   Clock3,
   Link2,
   Plus,
+  ShieldCheck,
   Users,
 } from "lucide-react";
 import { useRill } from "../context/RillContext";
+import type { Review } from "../context/RillContext";
 import { useSnapshot } from "../hooks/useSnapshot";
 import { useContacts } from "../hooks/useContacts";
 import { summarizeStreams } from "../lib/workspace";
@@ -18,24 +21,66 @@ import {
   shortAddress,
   streamStatus,
 } from "../lib/domain";
+import { friendlyError } from "../lib/transactions";
 import {
   ContractNotice,
   ErrorNotice,
   PageHeading,
 } from "../components/Primitives";
+import { ReviewDialog } from "../components/ReviewDialog";
 import { V2Notice } from "../components/WorkspaceFields";
 
 export function Dashboard() {
-  const { wallet, contract } = useRill();
+  const { wallet, contract, prepare, busy } = useRill();
   const { data, error, refresh } = useSnapshot(contract, wallet.account, -1);
   const { contacts } = useContacts(wallet.account);
+  const [forecastDays, setForecastDays] = useState<7 | 30>(7);
+  const [claimError, setClaimError] = useState("");
+  const [claiming, setClaiming] = useState(false);
+  const [review, setReview] = useState<Review>();
+
   const summary =
     data && wallet.account
-      ? summarizeStreams(data.streams, wallet.account, data.timestamp)
+      ? summarizeStreams(
+          data.streams,
+          wallet.account,
+          data.timestamp,
+          forecastDays,
+        )
       : undefined;
   const labelFor = (address: string) =>
     contacts.find((item) => sameAddress(item.address, address))?.name ??
     shortAddress(address);
+
+  const claimable =
+    data && wallet.account
+      ? data.streams
+          .filter(
+            (stream) =>
+              sameAddress(stream.recipient, wallet.account) &&
+              accounting(stream, data.timestamp).available > 0n,
+          )
+          .slice(0, 25)
+      : [];
+
+  async function claimAll() {
+    if (!claimable.length) return;
+    setClaimError("");
+    setClaiming(true);
+    try {
+      setReview(
+        await prepare({
+          action: "withdrawMany",
+          streamIds: claimable.map((stream) => stream.id),
+        }),
+      );
+    } catch (issue) {
+      setClaimError(friendlyError(issue));
+    } finally {
+      setClaiming(false);
+    }
+  }
+
   const upcoming =
     data?.streams
       .filter(
@@ -60,6 +105,7 @@ export function Dashboard() {
     ) ?? 0n;
   const height = (value: bigint) =>
     peak ? Number((value * 10000n) / peak) / 100 : 0;
+
   return (
     <>
       <PageHeading
@@ -80,6 +126,7 @@ export function Dashboard() {
         </p>
       ) : null}
       {data?.version === 1 ? <V2Notice /> : null}
+      {claimError ? <ErrorNotice message={claimError} /> : null}
       {summary ? (
         <>
           <div className="metrics-grid">
@@ -90,9 +137,22 @@ export function Dashboard() {
               <p data-testid="available-total">
                 {formatAmount(summary.available, 3)} <small>QMS</small>
               </p>
-              <a href="#/streams?filter=Incoming">
-                View incoming streams <ArrowRight size={14} />
-              </a>
+              {data?.version === 3 && claimable.length > 1 ? (
+                <button
+                  className="text-button accent"
+                  disabled={claiming || busy}
+                  onClick={() => void claimAll()}
+                >
+                  {claiming
+                    ? "Preparing batch claim…"
+                    : `Withdraw all (${claimable.length} streams)`}{" "}
+                  <ArrowUpRight size={14} />
+                </button>
+              ) : (
+                <a href="#/streams?filter=Incoming">
+                  View incoming streams <ArrowRight size={14} />
+                </a>
+              )}
             </section>
             <section className="metric">
               <span>Coming to you</span>
@@ -118,12 +178,29 @@ export function Dashboard() {
             <section className="workspace-panel forecast-panel">
               <div className="section-heading">
                 <div>
-                  <h2>The next seven days</h2>
+                  <h2>
+                    The next {forecastDays === 7 ? "seven" : "thirty"} days
+                  </h2>
                   <p className="small muted">
                     QMS scheduled to unlock each day
                   </p>
                 </div>
-                <span className="period-tag">7 DAYS</span>
+                <div className="period-toggle" role="group" aria-label="Forecast range">
+                  <button
+                    type="button"
+                    aria-pressed={forecastDays === 7}
+                    onClick={() => setForecastDays(7)}
+                  >
+                    7D
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={forecastDays === 30}
+                    onClick={() => setForecastDays(30)}
+                  >
+                    30D
+                  </button>
+                </div>
               </div>
               <div className="chart-legend">
                 <span>
@@ -134,12 +211,12 @@ export function Dashboard() {
                 </span>
               </div>
               <div
-                className="forecast-chart"
+                className={`forecast-chart ${forecastDays === 30 ? "forecast-30" : ""}`}
                 role="img"
                 aria-label={
                   peak
-                    ? "Scheduled incoming and outgoing QMS for the next seven days. Exact daily amounts are available below."
-                    : "No QMS is scheduled to unlock over the next seven days."
+                    ? `Scheduled incoming and outgoing QMS for the next ${forecastDays} days. Exact daily amounts are available below.`
+                    : `No QMS is scheduled to unlock over the next ${forecastDays} days.`
                 }
               >
                 {summary.forecast.map((day, index) => (
@@ -148,19 +225,28 @@ export function Dashboard() {
                       <div
                         className="forecast-bar incoming-bar"
                         style={{ height: `${height(day.incoming)}%` }}
-                        title={`${formatAmount(day.incoming)} QMS incoming`}
+                        title={`Day ${index + 1}: ${formatAmount(day.incoming)} QMS incoming`}
                       />
                       <div
                         className="forecast-bar outgoing-bar"
                         style={{ height: `${height(day.outgoing)}%` }}
-                        title={`${formatAmount(day.outgoing)} QMS outgoing`}
+                        title={`Day ${index + 1}: ${formatAmount(day.outgoing)} QMS outgoing`}
                       />
                     </div>
-                    <span>
-                      {new Date(
-                        Number(day.timestamp - 86400n) * 1000,
-                      ).toLocaleDateString(undefined, { weekday: "short" })}
-                    </span>
+                    {forecastDays === 7 || index % 5 === 0 ? (
+                      <span>
+                        {new Date(
+                          Number(day.timestamp - 86400n) * 1000,
+                        ).toLocaleDateString(
+                          undefined,
+                          forecastDays === 7
+                            ? { weekday: "short" }
+                            : { month: "short", day: "numeric" },
+                        )}
+                      </span>
+                    ) : (
+                      <span />
+                    )}
                   </div>
                 ))}
                 {!peak ? (
@@ -315,7 +401,15 @@ export function Dashboard() {
           </section>
           <p className="small muted portfolio-note">
             All {data!.streams.length} streams · confirmed block{" "}
-            {data!.blockNumber.toString()} · balances update as blocks arrive.
+            {data!.blockNumber.toString()}
+            {data!.finalizedBlock !== undefined ? (
+              <span className="pq-badge" title="Blocks at or below this height are permanently finalized by QMS's post-quantum finality layer.">
+                {" "}
+                · <ShieldCheck size={13} /> PQ-finalized #
+                {data!.finalizedBlock.toString()}
+              </span>
+            ) : null}
+            {data!.version ? ` · Rill V${data!.version}` : ""}
           </p>
         </>
       ) : null}
@@ -337,6 +431,14 @@ export function Dashboard() {
           <ArrowUpRight size={18} />
         </a>
       </div>
+      {review ? (
+        <ReviewDialog review={review} onClose={() => setReview(undefined)}>
+          <p className="review-amount">
+            {formatAmount(summary?.available ?? 0n)}{" "}
+            <span>QMS across {claimable.length} streams</span>
+          </p>
+        </ReviewDialog>
+      ) : null}
     </>
   );
 }

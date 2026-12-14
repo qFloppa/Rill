@@ -35,9 +35,13 @@ import { getSaved, save } from "../lib/storage";
 export type Intent = {
   action: Action;
   recipient?: Address;
+  newRecipient?: Address;
   value?: bigint;
   duration?: number;
+  startTime?: number;
+  nonCancellable?: boolean;
   streamId?: bigint;
+  streamIds?: bigint[];
   bytecode?: Hex;
   label?: string;
   payouts?: {
@@ -54,7 +58,9 @@ export type Review = Intent & {
   revision: number;
   data: Hex;
   gas: bigint;
-  gasPrice: bigint;
+  gasPrice?: bigint;
+  maxFeePerGas?: bigint;
+  maxPriorityFeePerGas?: bigint;
   fee: bigint;
 };
 type Feedback = {
@@ -124,9 +130,22 @@ function useRillState() {
               sameAddress(event.args.recipient, item.wallet) &&
               event.args.streamId.toString() === item.streamId
             );
+          if (
+            item.action === "withdrawMany" &&
+            event.eventName === "Withdrawal"
+          )
+            return sameAddress(event.args.recipient, item.wallet);
           if (item.action === "cancel" && event.eventName === "StreamCancelled")
             return (
               sameAddress(event.args.sender, item.wallet) &&
+              event.args.streamId.toString() === item.streamId
+            );
+          if (
+            item.action === "transferRecipient" &&
+            event.eventName === "RecipientTransferred"
+          )
+            return (
+              sameAddress(event.args.previousRecipient, item.wallet) &&
               event.args.streamId.toString() === item.streamId
             );
         } catch {
@@ -155,9 +174,23 @@ function useRillState() {
           return false;
         }
       }).length;
+      const withdrawManyCount = receipt.logs.filter((log) => {
+        if (!sameAddress(log.address, item.contract)) return false;
+        try {
+          const event = decodeEventLog({ abi: rillAbi, ...log });
+          return (
+            event.eventName === "Withdrawal" &&
+            sameAddress(event.args.recipient, item.wallet)
+          );
+        } catch {
+          return false;
+        }
+      }).length;
       const matches =
         exactIntent &&
         (item.action !== "batch" || batchCount === item.count) &&
+        (item.action !== "withdrawMany" ||
+          withdrawManyCount === (item.streamIds?.length ?? 0)) &&
         sameAddress(receipt.from, item.wallet) &&
         (item.action === "deploy"
           ? !!receipt.contractAddress
@@ -176,13 +209,17 @@ function useRillState() {
           ? "The transaction reverted or was cancelled in your wallet. No action was completed."
           : item.action === "batch"
             ? `${batchCount} streams created. Your contributors’ payments are now unlocking.`
-            : item.action === "create"
-              ? "Stream created. Your payment is now unlocking."
-              : item.action === "withdraw"
-                ? "Withdrawal confirmed. QMS is back in the recipient’s wallet."
-                : item.action === "cancel"
-                  ? "Stream cancelled. Unlocked QMS remains available to the recipient."
-                  : "Rill deployed and verified. Your app is ready to share.",
+            : item.action === "withdrawMany"
+              ? `Withdrew from ${withdrawManyCount} streams in one transaction.`
+              : item.action === "transferRecipient"
+                ? "Recipient rotated. Future withdrawals belong to the new wallet."
+                : item.action === "create"
+                  ? "Stream created. Your payment is now unlocking."
+                  : item.action === "withdraw"
+                    ? "Withdrawal confirmed. QMS is back in the recipient’s wallet."
+                    : item.action === "cancel"
+                      ? "Stream cancelled. Unlocked QMS remains available to the recipient."
+                      : "Rill deployed and verified. Your app is ready to share.",
         hash: receipt.transactionHash,
       });
       storePending(pendingRef.current.filter((tx) => tx.hash !== item.hash));
@@ -317,10 +354,21 @@ function useRillState() {
       throw new Error(
         "Rill is not deployed yet. Open the setup link to deploy a stream contract.",
       );
-    if (intent.action === "batch" || intent.label) {
-      if ((await inspectContract(contract)).version !== 2)
+    const needsV3 =
+      intent.action === "withdrawMany" ||
+      intent.action === "transferRecipient" ||
+      !!intent.startTime ||
+      !!intent.nonCancellable;
+    const needsV2 = intent.action === "batch" || !!intent.label;
+    if (intent.action !== "deploy" && (needsV3 || needsV2)) {
+      const { version } = await inspectContract(contract);
+      if (needsV3 && version < 3)
         throw new Error(
-          "Names and batch payouts need Rill V2. Open setup to deploy it.",
+          "This action requires Rill V3. Deploy V3 in setup to use batch claims, scheduled starts, non-cancellable streams, or recipient rotation.",
+        );
+      if (needsV2 && version < 2)
+        throw new Error(
+          "Names and batch payouts need Rill V2 or V3. Open setup to deploy it.",
         );
     }
     const data =
@@ -330,29 +378,53 @@ function useRillState() {
             functionName: "createStreams",
             args: [intent.payouts!],
           })
-        : intent.action === "create"
-          ? intent.label
+        : intent.action === "withdrawMany"
+          ? encodeFunctionData({
+              abi: rillAbi,
+              functionName: "withdrawMany",
+              args: [intent.streamIds!],
+            })
+          : intent.action === "transferRecipient"
             ? encodeFunctionData({
                 abi: rillAbi,
-                functionName: "createNamedStream",
-                args: [
-                  intent.recipient!,
-                  BigInt(intent.duration!),
-                  intent.label,
-                ],
+                functionName: "transferRecipient",
+                args: [intent.streamId!, intent.newRecipient!],
               })
-            : encodeFunctionData({
-                abi: rillAbi,
-                functionName: "createStream",
-                args: [intent.recipient!, BigInt(intent.duration!)],
-              })
-          : intent.action === "deploy"
-            ? intent.bytecode!
-            : encodeFunctionData({
-                abi: rillAbi,
-                functionName: intent.action,
-                args: [intent.streamId!],
-              });
+            : intent.action === "create"
+              ? intent.startTime || intent.nonCancellable
+                ? encodeFunctionData({
+                    abi: rillAbi,
+                    functionName: "createScheduledStream",
+                    args: [
+                      intent.recipient!,
+                      BigInt(intent.startTime ?? 0),
+                      BigInt(intent.duration!),
+                      intent.label ?? "",
+                      !!intent.nonCancellable,
+                    ],
+                  })
+                : intent.label
+                  ? encodeFunctionData({
+                      abi: rillAbi,
+                      functionName: "createNamedStream",
+                      args: [
+                        intent.recipient!,
+                        BigInt(intent.duration!),
+                        intent.label,
+                      ],
+                    })
+                  : encodeFunctionData({
+                      abi: rillAbi,
+                      functionName: "createStream",
+                      args: [intent.recipient!, BigInt(intent.duration!)],
+                    })
+              : intent.action === "deploy"
+                ? intent.bytecode!
+                : encodeFunctionData({
+                    abi: rillAbi,
+                    functionName: intent.action,
+                    args: [intent.streamId!],
+                  });
     const context = {
       ...intent,
       data,
@@ -363,24 +435,45 @@ function useRillState() {
       revision: wallet.revision.current,
     };
     await checkContext(context);
-    const [estimated, gasPrice, balance] = await Promise.all([
+    const [estimated, feeEstimate, balance] = await Promise.all([
       client.estimateGas({
         account: context.account,
         to: intent.action === "deploy" ? undefined : context.contract,
         data,
         value: intent.value ?? 0n,
       }),
-      client.getGasPrice(),
+      // Follow QMS busy-network guidance: EIP-1559 with 2x base-fee headroom, falling back to legacy.
+      client
+        .estimateFeesPerGas()
+        .then((fees) => ({
+          maxFeePerGas: fees.maxFeePerGas,
+          maxPriorityFeePerGas: fees.maxPriorityFeePerGas,
+          gasPrice: undefined as bigint | undefined,
+        }))
+        .catch(async () => ({
+          maxFeePerGas: undefined as bigint | undefined,
+          maxPriorityFeePerGas: undefined as bigint | undefined,
+          gasPrice: await client.getGasPrice(),
+        })),
       client.getBalance({ address: context.account }),
     ]);
+    // QMS docs recommend +20% gas limit buffer above eth_estimateGas.
     const gas = (estimated * 120n + 99n) / 100n;
-    const fee = gas * gasPrice;
+    const unitFee = feeEstimate.maxFeePerGas ?? feeEstimate.gasPrice ?? 0n;
+    const fee = gas * unitFee;
     if (balance < (intent.value ?? 0n) + fee)
       throw new Error(
         "Not enough QMS for this payment and the network fee. Get test QMS from the faucet, then try again.",
       );
     await checkContext(context);
-    return { ...context, gas, gasPrice, fee };
+    return {
+      ...context,
+      gas,
+      gasPrice: feeEstimate.gasPrice,
+      maxFeePerGas: feeEstimate.maxFeePerGas,
+      maxPriorityFeePerGas: feeEstimate.maxPriorityFeePerGas,
+      fee,
+    };
   }
   async function submit(review: Review) {
     return gate.current.run(async () => {
@@ -396,21 +489,33 @@ function useRillState() {
         await checkContext(review);
         setFeedback({
           state: "awaiting",
-          message: "Confirm in your wallet. The stream has not started yet.",
+          message: "Confirm in your wallet. The transaction has not been sent yet.",
         });
         const walletClient = createWalletClient({
           account: review.account,
           chain,
           transport: custom(review.provider),
         });
-        const hash = await walletClient.sendTransaction({
-          to: review.action === "deploy" ? undefined : review.contract,
-          data: review.data,
-          value: review.value ?? 0n,
-          gas: review.gas,
-          gasPrice: review.gasPrice,
-          type: "legacy",
-        });
+        const hash =
+          review.maxFeePerGas !== undefined &&
+          review.maxPriorityFeePerGas !== undefined
+            ? await walletClient.sendTransaction({
+                to: review.action === "deploy" ? undefined : review.contract,
+                data: review.data,
+                value: review.value ?? 0n,
+                gas: review.gas,
+                maxFeePerGas: review.maxFeePerGas,
+                maxPriorityFeePerGas: review.maxPriorityFeePerGas,
+                type: "eip1559",
+              })
+            : await walletClient.sendTransaction({
+                to: review.action === "deploy" ? undefined : review.contract,
+                data: review.data,
+                value: review.value ?? 0n,
+                gas: review.gas,
+                gasPrice: review.gasPrice,
+                type: "legacy",
+              });
         const item: Pending = {
           hash,
           chainId: chain.id,
@@ -422,6 +527,10 @@ function useRillState() {
           ...(review.action === "batch"
             ? { count: review.payouts!.length }
             : {}),
+          ...(review.action === "withdrawMany"
+            ? { streamIds: review.streamIds!.map((id) => id.toString()) }
+            : {}),
+          ...(review.newRecipient ? { newRecipient: review.newRecipient } : {}),
           submittedAt: Date.now(),
           ...(review.streamId === undefined
             ? {}

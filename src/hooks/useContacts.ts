@@ -63,10 +63,37 @@ export function useContacts(wallet?: string) {
       ].sort((a, b) => a.name.localeCompare(b.name)),
     );
   }
+  function importJson(raw: string): number {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed))
+      throw new Error("Expected a JSON array of { name, address } contacts.");
+    const merged = new Map<string, Contact>();
+    for (const item of contacts) merged.set(item.address.toLowerCase(), item);
+    let added = 0;
+    for (const item of parsed) {
+      if (
+        !item ||
+        typeof item !== "object" ||
+        typeof (item as Contact).address !== "string" ||
+        typeof (item as Contact).name !== "string"
+      )
+        continue;
+      const addr = (item as Contact).address.trim();
+      const label = validateLabel((item as Contact).name);
+      if (!isAddress(addr) || addr.toLowerCase() === zeroAddress || !label)
+        continue;
+      merged.set(addr.toLowerCase(), { address: addr, name: label });
+      added++;
+    }
+    if (!added) throw new Error("No valid contacts found in this file.");
+    write([...merged.values()].sort((a, b) => a.name.localeCompare(b.name)));
+    return added;
+  }
   return {
     contacts,
     error,
     upsert,
+    importJson,
     remove: (address: string) =>
       write(contacts.filter((item) => item.address !== address)),
   };

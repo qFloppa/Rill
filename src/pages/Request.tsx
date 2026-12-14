@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { ArrowRight, Check, Link2 } from "lucide-react";
+import { ArrowRight, Check, Link2, Trash2 } from "lucide-react";
 import { useRill } from "../context/RillContext";
 import { useSnapshot } from "../hooks/useSnapshot";
+import { useRecentRequests } from "../hooks/useDrafts";
 import { chain } from "../lib/config";
 import { buildRequestUrl } from "../lib/workspace";
-import { durationLabel } from "../lib/domain";
+import { durationLabel, shortAddress } from "../lib/domain";
 import {
   ContactPicker,
   DurationSelect,
@@ -15,6 +16,7 @@ import { CopyButton, ErrorNotice, PageHeading } from "../components/Primitives";
 export function Request() {
   const { wallet, contract, setWalletOpen } = useRill();
   const { data, error: chainError } = useSnapshot(contract);
+  const { recent, add, remove } = useRecentRequests(wallet.account);
   const [recipient, setRecipient] = useState("");
   const [own, setOwn] = useState(true);
   const [label, setLabel] = useState("");
@@ -32,6 +34,9 @@ export function Request() {
     label,
   ]);
   const link = generated.context === requestContext ? generated.url : "";
+  const formattedMessage = link
+    ? `Payment request${label ? ` (${label})` : ""}: ${amount} QMS streaming over ${durationLabel(duration)} on ${chain.name}.\nReview and fund in Rill: ${link}`
+    : "";
   function setLink(url: string) {
     setGenerated({ url, context: requestContext });
   }
@@ -59,16 +64,22 @@ export function Request() {
                 );
               if (data.version === 1 && label)
                 throw new Error(
-                  "Named requests need V2. Clear the name or deploy V2 in setup.",
+                  "Named requests need V2 or V3. Clear the name or deploy in setup.",
                 );
-              setLink(
-                buildRequestUrl(
-                  location.href,
-                  { recipient: address, amount, duration, label },
-                  chain.id,
-                  contract,
-                ),
+              const url = buildRequestUrl(
+                location.href,
+                { recipient: address, amount, duration, label },
+                chain.id,
+                contract,
               );
+              setLink(url);
+              add({
+                url,
+                amount,
+                duration,
+                label,
+                recipient: address,
+              });
             } catch (issue) {
               setError((issue as Error).message);
             }
@@ -172,10 +183,43 @@ export function Request() {
               />
               <div className="action-row">
                 <CopyButton value={link} label="Copy request link" />
+                <CopyButton
+                  value={formattedMessage}
+                  label="Copy message"
+                />
                 <a className="text-link" href={link}>
                   Preview request <ArrowRight size={16} />
                 </a>
               </div>
+            </section>
+          ) : null}
+          {recent.length ? (
+            <section className="recent-requests">
+              <h3>Recent requests</h3>
+              {recent.map((item) => (
+                <div className="recent-request-row" key={item.id}>
+                  <div>
+                    <strong>
+                      {item.label || `${item.amount} QMS`}
+                    </strong>
+                    <span className="small muted">
+                      {item.amount} QMS · {durationLabel(item.duration)} ·{" "}
+                      {shortAddress(item.recipient)}
+                    </span>
+                  </div>
+                  <div className="contact-actions">
+                    <CopyButton value={item.url} label="Copy" compact />
+                    <button
+                      type="button"
+                      className="icon-button"
+                      aria-label="Remove saved request"
+                      onClick={() => remove(item.id)}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                </div>
+              ))}
             </section>
           ) : null}
         </form>

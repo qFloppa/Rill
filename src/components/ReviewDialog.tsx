@@ -25,11 +25,15 @@ export function ReviewDialog({
       ? "Cancel this stream?"
       : review.action === "withdraw"
         ? "Review withdrawal"
-        : review.action === "deploy"
-          ? "Deploy Rill"
-          : review.action === "batch"
-            ? `Review ${review.payouts!.length} payouts`
-            : "Review your stream";
+        : review.action === "withdrawMany"
+          ? `Withdraw from ${review.streamIds?.length ?? 0} streams`
+          : review.action === "transferRecipient"
+            ? "Rotate stream recipient"
+            : review.action === "deploy"
+              ? "Deploy Rill"
+              : review.action === "batch"
+                ? `Review ${review.payouts!.length} payouts`
+                : "Review your stream";
   return (
     <Dialog title={title} onClose={onClose}>
       {review.action === "create" ? (
@@ -49,8 +53,47 @@ export function ReviewDialog({
               <dt>Unlock over</dt>
               <dd>{durationLabel(review.duration!)}</dd>
             </div>
+            {review.startTime ? (
+              <div>
+                <dt>Scheduled start</dt>
+                <dd>{new Date(review.startTime * 1000).toLocaleString()}</dd>
+              </div>
+            ) : null}
+            {review.nonCancellable ? (
+              <div>
+                <dt>Cancellation</dt>
+                <dd>Locked · Non-cancellable</dd>
+              </div>
+            ) : null}
           </dl>
-          <p className="small muted">Starts when your transaction confirms.</p>
+          <p className="small muted">
+            {review.startTime
+              ? "Accrual begins at the scheduled start time."
+              : "Starts when your transaction confirms."}
+            {review.nonCancellable
+              ? " Once funded, this stream cannot be cancelled."
+              : ""}
+          </p>
+        </>
+      ) : null}
+      {review.action === "transferRecipient" ? (
+        <>
+          <dl className="facts">
+            <div>
+              <dt>Stream</dt>
+              <dd>#{review.streamId?.toString()}</dd>
+            </div>
+            <div>
+              <dt>New recipient</dt>
+              <dd>
+                <CopyButton value={review.newRecipient!} />
+              </dd>
+            </div>
+          </dl>
+          <p className="small muted">
+            Only the new wallet will be able to withdraw remaining unlocked QMS.
+            This action cannot be reversed from your current wallet.
+          </p>
         </>
       ) : null}
       {review.action === "batch" ? (
@@ -121,7 +164,9 @@ export function ReviewDialog({
           ? "Confirm in your wallet…"
           : review.action === "cancel"
             ? "Confirm cancellation"
-            : "Confirm in wallet"}
+            : review.action === "transferRecipient"
+              ? "Confirm recipient rotation"
+              : "Confirm in wallet"}
       </button>
       <button className="text-button full" onClick={onClose}>
         Back

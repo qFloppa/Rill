@@ -30,10 +30,13 @@ export function Activity() {
         <ActivityFeed
           contract={data.verified}
           block={data.blockNumber}
+          finalizedBlock={data.finalizedBlock}
           wallet={wallet.account}
         />
       ) : (
-        <p className="loading" role="status">Reading activity…</p>
+        <p className="loading" role="status">
+          Reading activity…
+        </p>
       )}
     </>
   );

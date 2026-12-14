@@ -2,12 +2,19 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseEther } from "viem";
 import type { Address } from "viem";
+import {
+  formatRate,
+  formatRemaining,
+  streamStatus,
+} from "../src/lib/domain.ts";
 import type { StreamRow } from "../src/lib/domain.ts";
 import {
   summarizeStreams,
   parsePayoutCsv,
+  exportPayoutCsv,
   parsePaymentRequest,
   buildRequestUrl,
+  buildRenewHash,
   validateLabel,
 } from "../src/lib/workspace.ts";
 
@@ -122,4 +129,25 @@ test("request links round-trip exact terms and discard unrelated base URL parame
 test("names use the contract's UTF-8 byte limit", () => {
   assert.equal(validateLabel("é".repeat(40)), "é".repeat(40));
   assert.throws(() => validateLabel("é".repeat(41)));
+});
+
+test("CSV supports optional per-row duration column and round-trips export", () => {
+  const csv = `recipient,amount,name,duration\n${other},12.5,"Design, Q4",604800\n${me},5,Ops,86400`;
+  const parsed = parsePayoutCsv(csv);
+  assert.deepEqual(parsed, [
+    { recipient: other, amount: "12.5", label: "Design, Q4", duration: 604800 },
+    { recipient: me, amount: "5", label: "Ops", duration: 86400 },
+  ]);
+  const exported = exportPayoutCsv(parsed, true);
+  assert.deepEqual(parsePayoutCsv(exported), parsed);
+});
+
+test("30-day forecast, human-readable durations/rates, scheduled status, and renew links", () => {
+  const summary30 = summarizeStreams([base], me, 1000n, 30);
+  assert.equal(summary30.forecast.length, 30);
+  assert.equal(formatRemaining(45), "45 seconds");
+  assert.equal(formatRemaining(90000), "1d 1h");
+  assert.equal(formatRate(parseEther("30"), 2592000, 86400), "1.00000");
+  assert.equal(streamStatus({ ...base, startTime: 2000n, endTime: 3000n }, 1500n), "Scheduled");
+  assert.match(buildRenewHash({ ...base, label: "Retainer" }), /^#\/create\?renew=1/);
 });

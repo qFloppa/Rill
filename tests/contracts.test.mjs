@@ -680,3 +680,111 @@ test("deployment CLI allows an explicit local unlocked account and verifies runt
     artifact.runtimeHash,
   );
 });
+
+test("V3 version, direct transfer rejection, and atomic withdrawMany", async () => {
+  assert.equal(await read("version"), 3);
+  // Plain native transfer to the contract must revert so funds cannot be trapped.
+  const directHash = await wallets[0].sendTransaction({
+    to: address,
+    value: unit,
+    gas: 100_000n,
+  });
+  const directReceipt = await client.waitForTransactionReceipt({ hash: directHash });
+  assert.equal(directReceipt.status, "reverted");
+  assert.equal(await client.getBalance({ address }), 0n);
+  const first = await create({ amount: unit, duration: 60n });
+  const second = await create({ amount: 2n * unit, duration: 60n });
+  await create({ recipient: wallets[2].account.address, amount: unit, duration: 60n });
+  await nextAt(second.data.startTime + 60n);
+  // Rejects empty, oversized, duplicate, and unauthorized stream IDs atomically.
+  await send(wallets[1], "withdrawMany", [[]], 0n, false);
+  await send(wallets[1], "withdrawMany", [Array(26).fill(1n)], 0n, false);
+  await send(wallets[1], "withdrawMany", [[1n, 1n]], 0n, false);
+  await send(wallets[1], "withdrawMany", [[1n, 3n]], 0n, false);
+  assert.equal((await stream(first.id)).withdrawn, 0n);
+  const beforeBalance = await client.getBalance({ address: wallets[1].account.address });
+  const receipt = await send(wallets[1], "withdrawMany", [[1n, 2n]]);
+  const afterBalance = await client.getBalance({ address: wallets[1].account.address });
+  assert.equal(
+    afterBalance - beforeBalance + receipt.gasUsed * receipt.effectiveGasPrice,
+    3n * unit,
+  );
+  await conserved(1n);
+  await conserved(2n);
+});
+
+test("V3 scheduled streams, non-cancellable lock, and cancel-before-start full refund", async () => {
+  const now = (await client.getBlock()).timestamp;
+  const future = now + 300n;
+  // Rejects past startTime and >365 day delay.
+  await send(
+    wallets[0],
+    "createScheduledStream",
+    [wallets[1].account.address, now - 10n, 60n, "Past", false],
+    unit,
+    false,
+  );
+  await send(
+    wallets[0],
+    "createScheduledStream",
+    [wallets[1].account.address, now + 31536000n + 60n, 60n, "Too far", false],
+    unit,
+    false,
+  );
+  // Cancellable scheduled stream: 0 unlocked before start, full refund if cancelled early.
+  await send(
+    wallets[0],
+    "createScheduledStream",
+    [wallets[1].account.address, future, 60n, "Scheduled", false],
+    unit,
+  );
+  assert.deepEqual(await balances(1n), [0n, 0n, unit]);
+  await send(wallets[1], "withdraw", [1n], 0n, false);
+  await send(wallets[0], "cancel", [1n]);
+  assert.equal((await stream(1n)).refunded, unit);
+  assert.deepEqual(await balances(1n), [0n, 0n, 0n]);
+  await conserved(1n);
+
+  // Non-cancellable scheduled stream cannot be cancelled by sender.
+  await send(
+    wallets[0],
+    "createScheduledStream",
+    [wallets[1].account.address, future, 60n, "Grant", true],
+    unit,
+  );
+  assert.equal(await read("streamNonCancellable", [2n]), true);
+  await send(wallets[0], "cancel", [2n], 0n, false);
+  await at(future + 30n);
+  assert.deepEqual(await balances(2n), [unit / 2n, unit / 2n, unit / 2n]);
+  await send(wallets[1], "withdraw", [2n]);
+  await conserved(2n);
+});
+
+test("V3 recipient key rotation (PQ account migration) preserves unique indexing and auth", async () => {
+  const { data } = await create({ amount: unit, duration: 60n });
+  // Only current recipient can rotate; zero or identical address rejected.
+  await send(wallets[0], "transferRecipient", [1n, wallets[2].account.address], 0n, false);
+  await send(wallets[1], "transferRecipient", [1n, zeroAddress], 0n, false);
+  await send(wallets[1], "transferRecipient", [1n, wallets[1].account.address], 0n, false);
+
+  await send(wallets[1], "transferRecipient", [1n, wallets[2].account.address]);
+  assert.equal(
+    (await stream(1n)).recipient.toLowerCase(),
+    wallets[2].account.address.toLowerCase(),
+  );
+  assert.equal(await read("streamCount", [wallets[2].account.address]), 1n);
+
+  // Rotate back and forth: wallet indexing must never duplicate stream IDs.
+  await send(wallets[2], "transferRecipient", [1n, wallets[1].account.address]);
+  await send(wallets[1], "transferRecipient", [1n, wallets[2].account.address]);
+  assert.equal(await read("streamCount", [wallets[1].account.address]), 1n);
+  assert.equal(await read("streamCount", [wallets[2].account.address]), 1n);
+
+  // Old recipient can no longer withdraw; new recipient can.
+  await nextAt(data.endTime);
+  await send(wallets[1], "withdraw", [1n], 0n, false);
+  await send(wallets[2], "withdraw", [1n]);
+  // Cannot rotate after all funds are withdrawn.
+  await send(wallets[2], "transferRecipient", [1n, wallets[1].account.address], 0n, false);
+  await conserved(1n);
+});

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ArrowRight, ArrowUpRight, Check, Wallet } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, Lock, Wallet } from "lucide-react";
+import { isAddress } from "viem";
 import type { Address } from "viem";
 import { useRill } from "../context/RillContext";
 import type { Review } from "../context/RillContext";
@@ -21,12 +22,22 @@ import {
   PageHeading,
 } from "../components/Primitives";
 import { ReviewDialog } from "../components/ReviewDialog";
-import { ContactPicker, V2Notice } from "../components/WorkspaceFields";
+import {
+  ContactPicker,
+  CustomDurationInput,
+  V2Notice,
+} from "../components/WorkspaceFields";
 import {
   parsePaymentRequest,
   templates,
   validateLabel,
 } from "../lib/workspace";
+
+const RATE_UNITS = [
+  { label: "sec", seconds: 1 },
+  { label: "hour", seconds: 3600 },
+  { label: "day", seconds: 86400 },
+] as const;
 
 export function Create({
   trial,
@@ -36,33 +47,58 @@ export function Create({
   search?: string;
 }) {
   const [prefill] = useState(() => {
+    const params = new URLSearchParams(search);
     try {
-      return {
-        request: parsePaymentRequest(new URLSearchParams(search)),
-        error: "",
-      };
+      const request = parsePaymentRequest(params);
+      if (request) return { request, error: "", renew: undefined };
     } catch (issue) {
-      return { request: undefined, error: (issue as Error).message };
+      return {
+        request: undefined,
+        error: (issue as Error).message,
+        renew: undefined,
+      };
     }
+    const rawRecipient = params.get("recipient") ?? "";
+    const renew =
+      params.get("renew") === "1" || isAddress(rawRecipient)
+        ? {
+            recipient: isAddress(rawRecipient) ? rawRecipient : "",
+            amount: params.get("amount") ?? "",
+            duration: Number(params.get("duration") ?? 0) || undefined,
+            label: params.get("name") ?? "",
+          }
+        : undefined;
+    return { request: undefined, error: "", renew };
   });
   const request = prefill.request;
+  const renew = prefill.renew;
   const { wallet, contract, setWalletOpen, setFaucetOpen, prepare } = useRill();
   const { data, error: chainError } = useSnapshot(contract, wallet.account);
-  const [self, setSelf] = useState(trial && !request);
-  const [recipient, setRecipient] = useState(request?.recipient ?? "");
-  const [label, setLabel] = useState(request?.label ?? "");
+  const [self, setSelf] = useState(trial && !request && !renew?.recipient);
+  const [recipient, setRecipient] = useState(
+    request?.recipient ?? renew?.recipient ?? "",
+  );
+  const [label, setLabel] = useState(request?.label ?? renew?.label ?? "");
   const [amount, setAmount] = useState(
-    request?.amount ?? (trial ? "1.00" : ""),
+    request?.amount ?? renew?.amount ?? (trial ? "1.00" : ""),
   );
-  const [duration, setDuration] = useState(request?.duration ?? 60);
+  const initialDuration = request?.duration ?? renew?.duration ?? 60;
+  const [duration, setDuration] = useState(initialDuration);
   const [custom, setCustom] = useState(
-    !!request && ![60, 3600, 86400].includes(request.duration),
+    ![60, 3600, 86400].includes(initialDuration),
   );
+  const [rateUnitIndex, setRateUnitIndex] = useState(
+    initialDuration >= 86400 ? 2 : initialDuration >= 3600 ? 1 : 0,
+  );
+  const [scheduled, setScheduled] = useState(false);
+  const [startInput, setStartInput] = useState("");
+  const [nonCancellable, setNonCancellable] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [review, setReview] = useState<Review>();
   const address = self ? (wallet.account ?? "") : recipient.trim();
+  const isV3 = data?.version === 3;
   const requestError =
     prefill.error ||
     (request && request.chainId !== chain.id
@@ -74,6 +110,8 @@ export function Create({
   } catch {
     /* An empty or invalid form is not a payment. */
   }
+  const rateUnit = RATE_UNITS[rateUnitIndex];
+
   async function reviewStream() {
     setError("");
     if (requestError) {
@@ -85,6 +123,21 @@ export function Create({
       return;
     }
     const validation = validateStream(address, amount, duration);
+    let parsedStart: number | undefined;
+    if (scheduled && isV3) {
+      const ms = Date.parse(startInput);
+      const sec = Math.floor(ms / 1000);
+      const nowSec = Math.floor(Date.now() / 1000);
+      if (!Number.isFinite(ms) || sec <= nowSec + 30) {
+        validation.startTime =
+          "Choose a start time at least 1 minute in the future.";
+      } else if (sec > nowSec + 31536000) {
+        validation.startTime =
+          "Scheduled start time must be within 365 days.";
+      } else {
+        parsedStart = sec;
+      }
+    }
     setErrors(validation);
     if (Object.keys(validation).length) return;
     setLoading(true);
@@ -96,6 +149,8 @@ export function Create({
           duration,
           value: parseAmount(amount),
           label: validateLabel(label),
+          ...(parsedStart ? { startTime: parsedStart } : {}),
+          ...(isV3 && nonCancellable ? { nonCancellable: true } : {}),
         }),
       );
     } catch (error) {
@@ -131,12 +186,13 @@ export function Create({
               onClick={() => {
                 setDuration(template.duration);
                 setCustom(![60, 3600, 86400].includes(template.duration));
+                setRateUnitIndex(template.duration >= 86400 ? 2 : 0);
                 if (template.duration === 60) {
                   setSelf(true);
                   setAmount("1.00");
                 } else {
                   setSelf(false);
-                  if (data?.version === 2) setLabel(template.label);
+                  if ((data?.version ?? 0) >= 2) setLabel(template.label);
                 }
               }}
             >
@@ -276,19 +332,12 @@ export function Create({
               </button>
             </div>
             {custom ? (
-              <label className="custom-duration">
-                Duration in seconds
-                <input
-                  type="number"
-                  min="60"
-                  max="31536000"
-                  value={duration || ""}
-                  onChange={(event) => setDuration(Number(event.target.value))}
-                />
-              </label>
+              <CustomDurationInput value={duration} onChange={setDuration} />
             ) : null}
             <p className="small muted">
-              Starts when your transaction confirms.
+              {scheduled && isV3
+                ? "Starts at the scheduled date and time below."
+                : "Starts when your transaction confirms."}
             </p>
             {errors.duration ? (
               <p className="field-error" role="alert">
@@ -296,15 +345,56 @@ export function Create({
               </p>
             ) : null}
           </fieldset>
+          {isV3 && !trial ? (
+            <div className="v3-options">
+              <label className="checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={scheduled}
+                  onChange={(event) => setScheduled(event.target.checked)}
+                />
+                <span>Schedule a future start time</span>
+              </label>
+              {scheduled ? (
+                <div className="field">
+                  <label htmlFor="start-time">Start date &amp; time</label>
+                  <input
+                    id="start-time"
+                    type="datetime-local"
+                    value={startInput}
+                    onChange={(event) => setStartInput(event.target.value)}
+                  />
+                  {errors.startTime ? (
+                    <p className="field-error" role="alert">
+                      {errors.startTime}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+              <label className="checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={nonCancellable}
+                  onChange={(event) => setNonCancellable(event.target.checked)}
+                />
+                <span>
+                  <Lock size={14} /> Lock stream (non-cancellable grant /
+                  vesting)
+                </span>
+              </label>
+            </div>
+          ) : null}
           <div className="cancel-terms">
             <p>
-              <Check size={18} />
-              You can cancel at any time.
+              {nonCancellable && isV3 ? <Lock size={18} /> : <Check size={18} />}
+              {nonCancellable && isV3
+                ? "This stream is locked and cannot be cancelled."
+                : "You can cancel at any time."}
             </p>
             <p className="muted small">
-              The recipient keeps the amount already unlocked.
-              <br />
-              The rest returns to you.
+              {nonCancellable && isV3
+                ? "The full funded amount is guaranteed to unlock for the recipient."
+                : "The recipient keeps the amount already unlocked. The rest returns to you."}
             </p>
           </div>
           {wallet.account && !contract ? <ContractNotice /> : null}
@@ -360,8 +450,22 @@ export function Create({
               <dd>{durationLabel(duration)}</dd>
             </div>
             <div>
-              <dt>Rate</dt>
-              <dd>≈ {formatRate(value, duration)} QMS / sec</dd>
+              <dt>
+                Rate{" "}
+                <button
+                  type="button"
+                  className="text-button inline-toggle"
+                  onClick={() =>
+                    setRateUnitIndex((i) => (i + 1) % RATE_UNITS.length)
+                  }
+                >
+                  (/{rateUnit.label})
+                </button>
+              </dt>
+              <dd>
+                ≈ {formatRate(value, duration, rateUnit.seconds)} QMS /{" "}
+                {rateUnit.label}
+              </dd>
             </div>
             <div>
               <dt>Network</dt>
@@ -374,7 +478,7 @@ export function Create({
             ))}
           </div>
           <div className="row-between small muted">
-            <span>Start</span>
+            <span>{scheduled && startInput ? "Scheduled start" : "Start"}</span>
             <span>Fully unlocked in {durationLabel(duration)}</span>
           </div>
           <p className="small muted preview-note">

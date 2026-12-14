@@ -1,7 +1,15 @@
 import { useState } from "react";
-import { ArrowUpRight, Trash2, Users } from "lucide-react";
+import {
+  ArrowUpRight,
+  FileDown,
+  FileUp,
+  Pencil,
+  Trash2,
+  Users,
+} from "lucide-react";
 import { useRill } from "../context/RillContext";
 import { useContacts } from "../hooks/useContacts";
+import { downloadTextFile } from "../lib/workspace";
 import { CopyButton, ErrorNotice, PageHeading } from "../components/Primitives";
 
 export function Contacts() {
@@ -9,18 +17,61 @@ export function Contacts() {
   const {
     contacts,
     upsert,
+    importJson,
     remove,
     error: storageError,
   } = useContacts(wallet.account);
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
   const [error, setError] = useState("");
+  const [status, setStatus] = useState("");
   return (
     <>
       <PageHeading
         title="The people you pay."
         subtitle="Keep your contributors close. Make the next payment easier."
-      />
+      >
+        {wallet.account ? (
+          <div className="heading-actions">
+            {contacts.length ? (
+              <button
+                type="button"
+                className="secondary"
+                onClick={() =>
+                  downloadTextFile(
+                    "rill-contacts.json",
+                    JSON.stringify(contacts, null, 2),
+                    "application/json",
+                  )
+                }
+              >
+                <FileDown size={16} /> Export
+              </button>
+            ) : null}
+            <label className="secondary file-button">
+              <FileUp size={16} /> Import JSON
+              <input
+                type="file"
+                accept="application/json,.json"
+                onChange={async (event) => {
+                  const file = event.target.files?.[0];
+                  if (!file) return;
+                  setError("");
+                  setStatus("");
+                  try {
+                    const count = importJson(await file.text());
+                    setStatus(`Imported ${count} contact${count === 1 ? "" : "s"}.`);
+                  } catch (issue) {
+                    setError((issue as Error).message);
+                  }
+                  event.target.value = "";
+                }}
+              />
+            </label>
+          </div>
+        ) : null}
+      </PageHeading>
+      {status ? <div className="notice">{status}</div> : null}
       {!wallet.account ? (
         <div className="empty-state">
           <h2>Your address book starts here.</h2>
@@ -54,24 +105,45 @@ export function Contacts() {
                     <strong>{contact.name}</strong>
                     <CopyButton value={contact.address} />
                   </div>
-                  <button
-                    className="icon-button"
-                    aria-label={`Remove ${contact.name}`}
-                    onClick={() => remove(contact.address)}
-                  >
-                    <Trash2 size={17} />
-                  </button>
+                  <div className="contact-actions">
+                    <a
+                      className="text-link small"
+                      href={`#/create?recipient=${encodeURIComponent(contact.address)}`}
+                    >
+                      Pay <ArrowUpRight size={14} />
+                    </a>
+                    <button
+                      type="button"
+                      className="icon-button"
+                      aria-label={`Edit ${contact.name}`}
+                      onClick={() => {
+                        setName(contact.name);
+                        setAddress(contact.address);
+                      }}
+                    >
+                      <Pencil size={15} />
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-button"
+                      aria-label={`Remove ${contact.name}`}
+                      onClick={() => remove(contact.address)}
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
                 </div>
               ))
             )}
           </section>
           <section className="workspace-panel soft-panel">
-            <h2>Add a contributor</h2>
+            <h2>Add or edit a contributor</h2>
             <form
               className="workspace-form"
               onSubmit={(event) => {
                 event.preventDefault();
                 setError("");
+                setStatus("");
                 try {
                   if (upsert(address, name)) {
                     setName("");

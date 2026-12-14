@@ -1,10 +1,15 @@
 import { isAddress } from "viem";
 import type { Address } from "viem";
-import { accounting, sameAddress, validateStream } from "./domain";
+import { accounting, formatAmount, sameAddress, validateStream } from "./domain";
 import type { StreamRow } from "./domain";
 
 export const MAX_PAYOUTS = 25;
-export type PayoutRow = { recipient: string; amount: string; label: string };
+export type PayoutRow = {
+  recipient: string;
+  amount: string;
+  label: string;
+  duration?: number;
+};
 export type PaymentRequest = PayoutRow & { duration: number };
 export const templates = [
   { label: "1-minute trial", duration: 60 },
@@ -25,12 +30,13 @@ export function summarizeStreams(
   streams: StreamRow[],
   wallet: Address,
   timestamp: bigint,
+  days = 7,
 ) {
   let available = 0n,
     incoming = 0n,
     outgoing = 0n,
     active = 0;
-  const forecast = Array.from({ length: 7 }, (_, index) => ({
+  const forecast = Array.from({ length: days }, (_, index) => ({
     timestamp: timestamp + BigInt(index + 1) * 86400n,
     incoming: 0n,
     outgoing: 0n,
@@ -124,6 +130,42 @@ export function buildRequestUrl(
   return url.toString();
 }
 
+export function buildRenewHash(stream: StreamRow): string {
+  const duration = Number(stream.endTime - stream.startTime);
+  const params = new URLSearchParams({
+    renew: "1",
+    recipient: stream.recipient,
+    amount: formatAmount(stream.deposit, 18).replace(/\.?0+$/, ""),
+    duration: String(duration),
+    ...(stream.label ? { name: stream.label } : {}),
+  });
+  return `#/create?${params}`;
+}
+
+function escapeCsvCell(value: string): string {
+  if (/[",\n\r]/.test(value)) return `"${value.replace(/"/g, '""')}"`;
+  return value;
+}
+
+export function exportPayoutCsv(
+  rows: PayoutRow[],
+  includeDuration = false,
+): string {
+  const header = includeDuration
+    ? "recipient,amount,name,duration"
+    : "recipient,amount,name";
+  const lines = rows.map((row) => {
+    const base = [
+      escapeCsvCell(row.recipient.trim()),
+      escapeCsvCell(row.amount.trim()),
+      escapeCsvCell(row.label.trim()),
+    ];
+    if (includeDuration) base.push(row.duration ? String(row.duration) : "");
+    return base.join(",");
+  });
+  return [header, ...lines].join("\n");
+}
+
 export function parsePayoutCsv(text: string): PayoutRow[] {
   if (text.length > 50000)
     throw new Error("CSV is too large. Import up to 25 recipients.");
@@ -164,22 +206,48 @@ export function parsePayoutCsv(text: string): PayoutRow[] {
   }
   if (quoted) throw new Error("CSV contains an unclosed quote.");
   finishRow();
-  if (
-    rows
-      .shift()
-      ?.map((value) => value.toLowerCase())
-      .join(",") !== "recipient,amount,name"
-  )
-    throw new Error("Use CSV headers: recipient,amount,name.");
+  const header = rows
+    .shift()
+    ?.map((value) => value.toLowerCase())
+    .join(",");
+  const hasDuration = header === "recipient,amount,name,duration";
+  if (header !== "recipient,amount,name" && !hasDuration)
+    throw new Error(
+      "Use CSV headers: recipient,amount,name (or recipient,amount,name,duration).",
+    );
   if (!rows.length || rows.length > MAX_PAYOUTS)
     throw new Error("Import between 1 and 25 recipients.");
+  const expectedCols = hasDuration ? 4 : 3;
   return rows.map((values, index) => {
-    if (values.length !== 3)
-      throw new Error(`CSV row ${index + 2} must have three columns.`);
-    const [recipient, amount, label] = values;
-    const errors = validateStream(recipient, amount, 60);
+    if (values.length !== expectedCols)
+      throw new Error(
+        `CSV row ${index + 2} must have ${expectedCols === 4 ? "four" : "three"} columns.`,
+      );
+    const [recipient, amount, label, durationText] = values;
+    const duration =
+      hasDuration && durationText ? Number(durationText) : undefined;
+    const errors = validateStream(recipient, amount, duration ?? 60);
     if (Object.keys(errors).length)
       throw new Error(`CSV row ${index + 2}: ${Object.values(errors)[0]}`);
-    return { recipient, amount, label: validateLabel(label) };
+    return {
+      recipient,
+      amount,
+      label: validateLabel(label),
+      ...(duration !== undefined ? { duration } : {}),
+    };
   });
+}
+
+export function downloadTextFile(
+  filename: string,
+  content: string,
+  mime = "text/csv;charset=utf-8",
+) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
 }

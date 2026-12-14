@@ -1,12 +1,32 @@
 import { useState } from "react";
-import { ArrowUpRight, FileUp, Plus, Trash2, Users } from "lucide-react";
+import {
+  ArrowUpRight,
+  Bookmark,
+  FileDown,
+  FileUp,
+  Plus,
+  Trash2,
+  Users,
+} from "lucide-react";
 import { maxUint256 } from "viem";
 import type { Address } from "viem";
 import { useRill } from "../context/RillContext";
 import type { Review } from "../context/RillContext";
 import { useSnapshot } from "../hooks/useSnapshot";
-import { formatAmount, parseAmount, validateStream } from "../lib/domain";
-import { MAX_PAYOUTS, parsePayoutCsv, validateLabel } from "../lib/workspace";
+import { usePayoutDrafts } from "../hooks/useDrafts";
+import {
+  durationLabel,
+  formatAmount,
+  parseAmount,
+  validateStream,
+} from "../lib/domain";
+import {
+  downloadTextFile,
+  exportPayoutCsv,
+  MAX_PAYOUTS,
+  parsePayoutCsv,
+  validateLabel,
+} from "../lib/workspace";
 import type { PayoutRow } from "../lib/workspace";
 import { friendlyError } from "../lib/transactions";
 import {
@@ -28,18 +48,37 @@ const emptyRow = (): PayoutRow & { key: string } => ({
   amount: "",
   label: "",
 });
+const ROW_DURATIONS = [
+  { value: "", label: "Default duration" },
+  { value: "60", label: "1 minute" },
+  { value: "3600", label: "1 hour" },
+  { value: "86400", label: "1 day" },
+  { value: "604800", label: "7 days" },
+  { value: "2592000", label: "30 days" },
+  { value: "7776000", label: "90 days" },
+];
+
 export function Batch() {
-  const { wallet, contract, setWalletOpen, prepare } = useRill();
+  const { wallet, contract, setWalletOpen, setFaucetOpen, prepare } = useRill();
   const { data, error: chainError } = useSnapshot(contract, wallet.account);
+  const { drafts, saveDraft, removeDraft } = usePayoutDrafts(wallet.account);
   const [rows, setRows] = useState([emptyRow(), emptyRow()]);
   const [duration, setDuration] = useState(604800);
   const [importing, setImporting] = useState(false);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [draftName, setDraftName] = useState("");
+  const [draftError, setDraftError] = useState("");
   const [csv, setCsv] = useState("");
   const [csvError, setCsvError] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [review, setReview] = useState<Review>();
-  function update(key: string, field: keyof PayoutRow, value: string) {
+
+  function update(
+    key: string,
+    field: keyof PayoutRow,
+    value: string | number | undefined,
+  ) {
     setRows((items) =>
       items.map((row) => (row.key === key ? { ...row, [field]: value } : row)),
     );
@@ -52,6 +91,16 @@ export function Batch() {
       /* Invalid rows are reported before review. */
     }
   }
+  const seenRecipients = new Set<string>();
+  const duplicateRecipients = new Set<string>();
+  for (const row of rows) {
+    const addr = row.recipient.trim().toLowerCase();
+    if (!addr) continue;
+    if (seenRecipients.has(addr)) duplicateRecipients.add(addr);
+    seenRecipients.add(addr);
+  }
+  const hasPerRowDuration = rows.some((row) => row.duration !== undefined);
+
   async function reviewPayouts() {
     setError("");
     if (!wallet.account) {
@@ -61,10 +110,11 @@ export function Batch() {
     setLoading(true);
     try {
       const payouts = rows.map((row, index) => {
+        const rowDuration = row.duration ?? duration;
         const errors = validateStream(
           row.recipient.trim(),
           row.amount,
-          duration,
+          rowDuration,
         );
         if (Object.keys(errors).length)
           throw new Error(
@@ -73,7 +123,7 @@ export function Batch() {
         return {
           recipient: row.recipient.trim() as Address,
           amount: parseAmount(row.amount),
-          duration: BigInt(duration),
+          duration: BigInt(rowDuration),
           label: validateLabel(row.label),
         };
       });
@@ -86,23 +136,82 @@ export function Batch() {
       setLoading(false);
     }
   }
+
   return (
     <>
       <PageHeading
         title="One team. One transaction."
         subtitle="Fund your contributors together. Every person gets their own stream."
       >
-        <button
-          className="secondary"
-          onClick={() => {
-            setCsvError("");
-            setImporting(true);
-          }}
-        >
-          <FileUp size={17} /> Import CSV
-        </button>
+        <div className="heading-actions">
+          <button
+            className="secondary"
+            type="button"
+            onClick={() => {
+              setDraftError("");
+              setDraftName("");
+              setSavingDraft(true);
+            }}
+          >
+            <Bookmark size={16} /> Save draft
+          </button>
+          <button
+            className="secondary"
+            type="button"
+            onClick={() =>
+              downloadTextFile(
+                "rill-payouts.csv",
+                exportPayoutCsv(rows, hasPerRowDuration),
+              )
+            }
+          >
+            <FileDown size={16} /> Export CSV
+          </button>
+          <button
+            className="secondary"
+            type="button"
+            onClick={() => {
+              setCsvError("");
+              setImporting(true);
+            }}
+          >
+            <FileUp size={16} /> Import CSV
+          </button>
+        </div>
       </PageHeading>
       {data?.version === 1 ? <V2Notice /> : null}
+      {drafts.length ? (
+        <div className="drafts-bar">
+          <span className="small muted">SAVED DRAFTS</span>
+          {drafts.map((draft) => (
+            <span className="draft-chip" key={draft.id}>
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => {
+                  setDuration(draft.duration);
+                  setRows(
+                    draft.rows.map((row) => ({
+                      ...row,
+                      key: crypto.randomUUID(),
+                    })),
+                  );
+                }}
+              >
+                {draft.name} ({draft.rows.length})
+              </button>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label={`Delete draft ${draft.name}`}
+                onClick={() => removeDraft(draft.id)}
+              >
+                <Trash2 size={13} />
+              </button>
+            </span>
+          ))}
+        </div>
+      ) : null}
       <div className="batch-layout">
         <form
           onSubmit={(event) => {
@@ -117,6 +226,14 @@ export function Batch() {
               {rows.length} / {MAX_PAYOUTS}
             </span>
           </div>
+          {duplicateRecipients.size > 0 ? (
+            <div className="notice">
+              <span>
+                Duplicate recipient address detected. Each row will create its
+                own separate stream.
+              </span>
+            </div>
+          ) : null}
           <div className="payout-rows">
             {rows.map((row, index) => (
               <fieldset className="payout-row" key={row.key}>
@@ -173,6 +290,38 @@ export function Batch() {
                       }
                     />
                   </div>
+                  <div className="field">
+                    <label htmlFor={`${row.key}-duration`}>Duration</label>
+                    <select
+                      id={`${row.key}-duration`}
+                      value={row.duration ? String(row.duration) : ""}
+                      onChange={(event) =>
+                        update(
+                          row.key,
+                          "duration",
+                          event.target.value
+                            ? Number(event.target.value)
+                            : undefined,
+                        )
+                      }
+                    >
+                      {ROW_DURATIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.value
+                            ? opt.label
+                            : `Default (${durationLabel(duration)})`}
+                        </option>
+                      ))}
+                      {row.duration &&
+                      !ROW_DURATIONS.some(
+                        (opt) => opt.value === String(row.duration),
+                      ) ? (
+                        <option value={String(row.duration)}>
+                          {durationLabel(row.duration)}
+                        </option>
+                      ) : null}
+                    </select>
+                  </div>
                 </div>
                 <button
                   type="button"
@@ -225,10 +374,35 @@ export function Batch() {
           <p className="payment-amount">
             {formatAmount(total)} <span>QMS</span>
           </p>
+          {wallet.account ? (
+            <p className="small muted">
+              Wallet balance:{" "}
+              {data?.balance === undefined
+                ? "—"
+                : `${formatAmount(data.balance, 3)} QMS`}
+              {data?.balance !== undefined && data.balance < total ? (
+                <>
+                  {" "}
+                  ·{" "}
+                  <button
+                    type="button"
+                    className="text-button accent"
+                    onClick={() => setFaucetOpen(true)}
+                  >
+                    Get test QMS
+                  </button>
+                </>
+              ) : null}
+            </p>
+          ) : null}
           <div className="summary-people">
             <Users size={17} /> {rows.length} contributors · 1 transaction
           </div>
-          <DurationSelect value={duration} onChange={setDuration} />
+          <DurationSelect
+            value={duration}
+            onChange={setDuration}
+            label="Default payout duration"
+          />
           <p className="small muted">
             All streams start together after confirmation. Recipients withdraw
             independently as their payments unlock.
@@ -243,6 +417,50 @@ export function Batch() {
       {review ? (
         <ReviewDialog review={review} onClose={() => setReview(undefined)} />
       ) : null}
+      {savingDraft ? (
+        <Dialog
+          title="Save payout draft"
+          onClose={() => setSavingDraft(false)}
+        >
+          <p className="muted">
+            Saved locally in this browser so you can reuse this contributor list
+            next cycle.
+          </p>
+          <div className="field">
+            <label htmlFor="draft-name">Draft name</label>
+            <input
+              id="draft-name"
+              value={draftName}
+              onChange={(event) => setDraftName(event.target.value)}
+              placeholder="Monthly engineering payroll"
+              autoFocus
+            />
+          </div>
+          {draftError ? <ErrorNotice message={draftError} /> : null}
+          <button
+            className="primary full"
+            onClick={() => {
+              try {
+                saveDraft(
+                  draftName,
+                  duration,
+                  rows.map(({ recipient, amount, label, duration: d }) => ({
+                    recipient,
+                    amount,
+                    label,
+                    ...(d ? { duration: d } : {}),
+                  })),
+                );
+                setSavingDraft(false);
+              } catch (issue) {
+                setDraftError((issue as Error).message);
+              }
+            }}
+          >
+            Save draft
+          </button>
+        </Dialog>
+      ) : null}
       {importing ? (
         <Dialog
           title="Bring your payout list."
@@ -250,32 +468,49 @@ export function Batch() {
         >
           <p className="muted">
             Paste a CSV or choose a file. Use the headers{" "}
-            <code>recipient,amount,name</code>. Importing replaces the current
-            rows.
+            <code>recipient,amount,name</code> (or{" "}
+            <code>recipient,amount,name,duration</code> for per-row seconds).
+            Importing replaces the current rows.
           </p>
-          <label className="file-upload">
-            Choose CSV file
-            <input
-              type="file"
-              accept=".csv,text/csv"
-              onChange={async (event) => {
-                const file = event.target.files?.[0];
-                if (!file) return;
-                if (file.size > 50000) {
-                  setCsvError("CSV is too large. Import up to 25 recipients.");
-                  return;
-                }
-                try {
-                  setCsv(await file.text());
-                  setCsvError("");
-                } catch {
-                  setCsvError(
-                    "The file could not be read. Try pasting its contents.",
-                  );
-                }
-              }}
-            />
-          </label>
+          <div className="action-row">
+            <label className="file-upload">
+              Choose CSV file
+              <input
+                type="file"
+                accept=".csv,text/csv"
+                onChange={async (event) => {
+                  const file = event.target.files?.[0];
+                  if (!file) return;
+                  if (file.size > 50000) {
+                    setCsvError(
+                      "CSV is too large. Import up to 25 recipients.",
+                    );
+                    return;
+                  }
+                  try {
+                    setCsv(await file.text());
+                    setCsvError("");
+                  } catch {
+                    setCsvError(
+                      "The file could not be read. Try pasting its contents.",
+                    );
+                  }
+                }}
+              />
+            </label>
+            <button
+              type="button"
+              className="text-button accent"
+              onClick={() =>
+                downloadTextFile(
+                  "rill-sample-payouts.csv",
+                  "recipient,amount,name\n0x000000000000000000000000000000000000dEaD,10,Design retainer\n",
+                )
+              }
+            >
+              Download sample CSV
+            </button>
+          </div>
           <label htmlFor="csv-input">CSV contents</label>
           <textarea
             id="csv-input"

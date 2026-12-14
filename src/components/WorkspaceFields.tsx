@@ -3,6 +3,69 @@ import { useRill } from "../context/RillContext";
 import { useContacts } from "../hooks/useContacts";
 import { durationLabel } from "../lib/domain";
 
+const UNITS = [
+  { label: "seconds", factor: 1 },
+  { label: "minutes", factor: 60 },
+  { label: "hours", factor: 3600 },
+  { label: "days", factor: 86400 },
+] as const;
+
+export function CustomDurationInput({
+  value,
+  onChange,
+}: {
+  value: number;
+  onChange: (seconds: number) => void;
+}) {
+  const initialFactor =
+    value >= 86400 && value % 86400 === 0
+      ? 86400
+      : value >= 3600 && value % 3600 === 0
+        ? 3600
+        : value >= 60 && value % 60 === 0
+          ? 60
+          : 1;
+  const [factor, setFactor] = useState<number>(initialFactor);
+  const amount = value > 0 ? Math.round((value / factor) * 100) / 100 : "";
+  return (
+    <div className="custom-duration-row">
+      <label className="custom-duration">
+        Custom duration
+        <div className="duration-unit-input">
+          <input
+            type="number"
+            min="1"
+            step="any"
+            value={amount}
+            aria-label="Duration amount"
+            onChange={(event) => {
+              const num = Number(event.target.value);
+              onChange(Number.isFinite(num) ? Math.round(num * factor) : 0);
+            }}
+          />
+          <select
+            aria-label="Duration unit"
+            value={factor}
+            onChange={(event) => {
+              const nextFactor = Number(event.target.value);
+              setFactor(nextFactor);
+              if (typeof amount === "number" && amount > 0) {
+                onChange(Math.round(amount * nextFactor));
+              }
+            }}
+          >
+            {UNITS.map((unit) => (
+              <option key={unit.factor} value={unit.factor}>
+                {unit.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      </label>
+    </div>
+  );
+}
+
 export function DurationSelect({
   value,
   onChange,
@@ -35,16 +98,7 @@ export function DurationSelect({
         <option value="custom">Custom duration</option>
       </select>
       {custom ? (
-        <label className="custom-duration">
-          Duration in seconds
-          <input
-            type="number"
-            min="60"
-            max="31536000"
-            value={value || ""}
-            onChange={(event) => onChange(Number(event.target.value))}
-          />
-        </label>
+        <CustomDurationInput value={value} onChange={onChange} />
       ) : null}
     </div>
   );
@@ -82,11 +136,11 @@ export function V2Notice() {
   return (
     <div className="notice">
       <span>
-        This deployment supports individual streams. Deploy Rill V2 to add names
-        and batch payouts.
+        This deployment supports individual streams. Deploy Rill V3 to unlock
+        names, batch payouts, scheduled starts, and batch claims.
       </span>
       <a className="text-link" href="#/setup">
-        Set up V2 →
+        Set up V3 →
       </a>
     </div>
   );

@@ -7,6 +7,8 @@ import type { StreamRow } from "./domain";
 
 export const legacyRuntimeHash =
   "0xf2c103e279572ac31806764e3b405b9e4c43651d3d4ac3356d818d0b21cc9b27";
+export const v2RuntimeHash =
+  "0xc1ac6dc9a1118b881e5066ce04c339dbc7f9592953e29dfc9c6b408e04942b20";
 // QMS Testnet redeployment, reproduced from RillStream.sol compiled as rill.sol
 // with solc 0.8.38, Osaka, the optimizer disabled, and IPFS metadata.
 const qmsRedeploymentRuntimeHash =
@@ -25,11 +27,13 @@ export async function inspectContract(address: string, blockNumber?: bigint) {
     );
   const hash = code ? keccak256(code) : undefined;
   const version =
-    hash === rillRuntimeHash || hash === qmsRedeploymentRuntimeHash
-      ? 2
-      : hash === legacyRuntimeHash
-        ? 1
-        : undefined;
+    hash === rillRuntimeHash
+      ? 3
+      : hash === v2RuntimeHash || hash === qmsRedeploymentRuntimeHash
+        ? 2
+        : hash === legacyRuntimeHash
+          ? 1
+          : undefined;
   if (!version)
     throw new Error(
       "This address is not a verified Rill contract on this network.",
@@ -49,27 +53,38 @@ export async function readStream(
   blockNumber: bigint,
   version = 1,
 ): Promise<StreamRow> {
-  const stream = await client.readContract({
-    address,
-    abi: rillAbi,
-    functionName: "getStream",
-    args: [id],
-    blockNumber,
-  });
-  const label =
-    version === 2
-      ? await client.readContract({
+  const [stream, label, nonCancellable] = await Promise.all([
+    client.readContract({
+      address,
+      abi: rillAbi,
+      functionName: "getStream",
+      args: [id],
+      blockNumber,
+    }),
+    version >= 2
+      ? client.readContract({
           address,
           abi: rillAbi,
           functionName: "streamLabel",
           args: [id],
           blockNumber,
         })
-      : "";
-  return { ...stream, id, label };
+      : "",
+    version >= 3
+      ? client.readContract({
+          address,
+          abi: rillAbi,
+          functionName: "streamNonCancellable",
+          args: [id],
+          blockNumber,
+        })
+      : false,
+  ]);
+  return { ...stream, id, label, nonCancellable };
 }
 export type Snapshot = {
   blockNumber: bigint;
+  finalizedBlock?: bigint;
   timestamp: bigint;
   balance?: bigint;
   streams: StreamRow[];
@@ -84,14 +99,18 @@ export async function readSnapshot(
   page = 0,
   id?: bigint,
 ): Promise<Snapshot> {
-  const block = await client.getBlock();
-  const balancePromise = wallet
-    ? client.getBalance({ address: wallet, blockNumber: block.number })
+  const [block, finalized] = await Promise.all([
+    client.getBlock(),
+    client.getBlock({ blockTag: "finalized" }).catch(() => undefined),
+  ]);
+  const finalizedBlock = finalized?.number ?? undefined;
+  const balance = wallet
+    ? await client.getBalance({ address: wallet, blockNumber: block.number })
     : undefined;
-  const balance = await balancePromise;
   if (!contract)
     return {
       blockNumber: block.number,
+      finalizedBlock,
       timestamp: block.timestamp,
       balance,
       streams: [],
@@ -136,11 +155,12 @@ export async function readSnapshot(
       ...(await Promise.all(
         ids
           .slice(i, i + 5)
-          .map((id) => readStream(address, id, block.number, version)),
+          .map((itemId) => readStream(address, itemId, block.number, version)),
       )),
     );
   return {
     blockNumber: block.number,
+    finalizedBlock,
     timestamp: block.timestamp,
     balance,
     streams,
@@ -155,8 +175,10 @@ export type ActivityEvent = {
   index: number;
   blockNumber: bigint;
   name: string;
+  eventType: "created" | "withdrawal" | "cancelled" | "transferred";
   amount: bigint;
   streamId: bigint;
+  detail?: string;
 };
 export async function readEvents(
   address: Address,
@@ -206,25 +228,59 @@ export async function readEvents(
       );
   }
   const events: ActivityEvent[] = candidates
-    .filter((log) => id !== undefined || ownership.get(log.args.streamId))
-    .map((log) => ({
-      hash: log.transactionHash,
-      index: log.logIndex,
-      blockNumber: log.blockNumber,
-      name:
-        log.eventName === "StreamCreated"
-          ? "Stream funded"
-          : log.eventName === "Withdrawal"
-            ? "Withdrawal"
-            : "Stream cancelled",
-      amount:
-        "deposit" in log.args
-          ? log.args.deposit
-          : "amount" in log.args
-            ? log.args.amount
-            : log.args.refund,
-      streamId: log.args.streamId,
-    }));
+    .filter(
+      (log) =>
+        id !== undefined ||
+        ownership.get(log.args.streamId) ||
+        (log.eventName === "RecipientTransferred" &&
+          (sameAddress(wallet, log.args.previousRecipient) ||
+            sameAddress(wallet, log.args.newRecipient))),
+    )
+    .map((log) => {
+      if (log.eventName === "StreamCreated") {
+        return {
+          hash: log.transactionHash,
+          index: log.logIndex,
+          blockNumber: log.blockNumber,
+          name: "Stream funded",
+          eventType: "created" as const,
+          amount: log.args.deposit,
+          streamId: log.args.streamId,
+        };
+      }
+      if (log.eventName === "Withdrawal") {
+        return {
+          hash: log.transactionHash,
+          index: log.logIndex,
+          blockNumber: log.blockNumber,
+          name: "Withdrawal",
+          eventType: "withdrawal" as const,
+          amount: log.args.amount,
+          streamId: log.args.streamId,
+        };
+      }
+      if (log.eventName === "RecipientTransferred") {
+        return {
+          hash: log.transactionHash,
+          index: log.logIndex,
+          blockNumber: log.blockNumber,
+          name: "Recipient rotated",
+          eventType: "transferred" as const,
+          amount: 0n,
+          streamId: log.args.streamId,
+          detail: log.args.newRecipient,
+        };
+      }
+      return {
+        hash: log.transactionHash,
+        index: log.logIndex,
+        blockNumber: log.blockNumber,
+        name: "Stream cancelled",
+        eventType: "cancelled" as const,
+        amount: log.args.refund,
+        streamId: log.args.streamId,
+      };
+    });
   events.sort((a, b) =>
     a.blockNumber === b.blockNumber
       ? b.index - a.index

@@ -38,7 +38,7 @@ export default function Setup() {
   return (
     <>
       <PageHeading
-        title="Set up Rill V2"
+        title="Set up Rill V3"
         subtitle={`Deploy contributor payments on ${chain.name}, then share your app.`}
       />
       <div className="setup-content">
@@ -46,21 +46,22 @@ export default function Setup() {
           Connect your wallet to review the network fee and deploy. The contract
           has no administrator, protocol fee, or upgrade mechanism.
         </p>
-        {data?.version === 1 ? (
+        {data?.version === 1 || data?.version === 2 ? (
           <section className="notice">
             <span>
-              You’re using the original Rill deployment. Your existing streams
-              remain available there. Deploy V2 below to enable named streams
-              and atomic team payouts.
+              You’re using Rill V{data.version}. Your existing streams remain
+              available there. Deploy V3 below to enable batch claims, scheduled
+              starts, non-cancellable streams, and PQ recipient rotation.
             </span>
           </section>
         ) : null}
-        {data?.verified && data.version === 2 ? (
+        {data?.verified && data.version && data.version >= 2 ? (
           <section className="notice setup-success">
-            <h2>Rill is ready.</h2>
+            <h2>Rill V{data.version} is ready.</h2>
             <p>
-              The V2 contract’s code matches this app. Names and batch payouts
-              are enabled.
+              {data.version === 3
+                ? "The V3 contract’s code matches this app. Names, batch payouts, batch claims, scheduled starts, non-cancellable streams, and PQ recipient rotation are enabled."
+                : "The V2 contract’s code matches this app. Names and batch payouts are enabled."}
             </p>
             <p className="full-address">{data.verified}</p>
             <CopyButton
