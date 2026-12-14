@@ -1079,4 +1079,18 @@ dialog textarea {
 }
 .activity-filters {
   margin: 12px 0 16px;
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.activity-filters button {
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.pq-badge {
+  flex-wrap: wrap;
+}
+.detail-links {
+  flex-wrap: wrap;
+  max-width: 100%;
 }

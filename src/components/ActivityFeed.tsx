@@ -191,11 +191,9 @@ export function ActivityFeed({
               )}
             </span>
             <div>
-              <a href={`#/streams/${event.streamId}`}>
-                {event.name}
-                {!streamId ? ` · #${event.streamId.toString()}` : ""}
-              </a>
+              <a href={`#/streams/${event.streamId}`}>{event.name}</a>
               <span className="mobile-block small muted">
+                {!streamId ? `Stream #${event.streamId.toString()} · ` : ""}
                 Block {event.blockNumber.toString()}
                 {pqFinalized ? " · PQ-finalized" : ""}
               </span>

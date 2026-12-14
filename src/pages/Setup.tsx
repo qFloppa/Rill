@@ -57,7 +57,7 @@ export default function Setup() {
         ) : null}
         {data?.verified && data.version && data.version >= 2 ? (
           <section className="notice setup-success">
-            <h2>Rill V{data.version} is ready.</h2>
+            <h2>Rill is ready.</h2>
             <p>
               {data.version === 3
                 ? "The V3 contract’s code matches this app. Names, batch payouts, batch claims, scheduled starts, non-cancellable streams, and PQ recipient rotation are enabled."
