@@ -6,7 +6,7 @@ import type { Review } from "../context/RillContext";
 import { chain } from "../lib/config";
 import { durationLabel, formatAmount } from "../lib/domain";
 import { friendlyError } from "../lib/transactions";
-import { CopyButton, Dialog, ErrorNotice } from "./Primitives";
+import { CopyButton, Dialog, ErrorNotice, MorphLabel } from "./Primitives";
 
 export function ReviewDialog({
   review,
@@ -160,13 +160,18 @@ export function ReviewDialog({
           }
         }}
       >
-        {busy
-          ? "Confirm in your wallet…"
-          : review.action === "cancel"
-            ? "Confirm cancellation"
-            : review.action === "transferRecipient"
-              ? "Confirm recipient rotation"
-              : "Confirm in wallet"}
+        <MorphLabel
+          busy={busy}
+          text={
+            busy
+              ? "Confirm in your wallet…"
+              : review.action === "cancel"
+                ? "Confirm cancellation"
+                : review.action === "transferRecipient"
+                  ? "Confirm recipient rotation"
+                  : "Confirm in wallet"
+          }
+        />
       </button>
       <button className="text-button full" onClick={onClose}>
         Back

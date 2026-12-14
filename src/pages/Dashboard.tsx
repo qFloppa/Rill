@@ -27,7 +27,9 @@ import {
   ContractNotice,
   ErrorNotice,
   PageHeading,
+  StreamRibbon,
 } from "../components/Primitives";
+import { DashboardSkeleton } from "../components/Skeletons";
 import { ReviewDialog } from "../components/ReviewDialog";
 import { V2Notice } from "../components/WorkspaceFields";
 import { RollingNumber } from "../components/RollingNumber";
@@ -37,6 +39,7 @@ export function Dashboard() {
   const { data, error, refresh } = useSnapshot(contract, wallet.account, -1);
   const { contacts } = useContacts(wallet.account);
   const [forecastDays, setForecastDays] = useState<7 | 30>(7);
+  const [hoveredDay, setHoveredDay] = useState<number | null>(null);
   const [claimError, setClaimError] = useState("");
   const [claiming, setClaiming] = useState(false);
   const [review, setReview] = useState<Review>();
@@ -123,9 +126,7 @@ export function Dashboard() {
       ) : error ? (
         <ErrorNotice message={error} retry={refresh} />
       ) : !data ? (
-        <p className="loading" role="status">
-          Reading all your payment streams…
-        </p>
+        <DashboardSkeleton />
       ) : null}
       {data?.version === 1 ? <V2Notice /> : null}
       {claimError ? <ErrorNotice message={claimError} /> : null}
@@ -229,26 +230,109 @@ export function Dashboard() {
                 </span>
               </div>
               <div
-                className={`forecast-chart ${forecastDays === 30 ? "forecast-30" : ""}`}
+                className={`forecast-chart ${forecastDays === 30 ? "forecast-30" : ""} ${hoveredDay !== null ? "has-hover" : ""}`}
                 role="img"
                 aria-label={
                   peak
                     ? `Scheduled incoming and outgoing QMS for the next ${forecastDays} days. Exact daily amounts are available below.`
                     : `No QMS is scheduled to unlock over the next ${forecastDays} days.`
                 }
+                onPointerLeave={() => setHoveredDay(null)}
               >
+                <AnimatePresence>
+                  {hoveredDay !== null && summary.forecast[hoveredDay] ? (
+                    <motion.div
+                      key="forecast-popover"
+                      className="forecast-popover"
+                      style={{
+                        left: `${Math.min(
+                          84,
+                          Math.max(
+                            16,
+                            ((hoveredDay + 0.5) / summary.forecast.length) *
+                              100,
+                          ),
+                        )}%`,
+                      }}
+                      initial={{ opacity: 0, y: 6, scale: 0.96 }}
+                      animate={{
+                        opacity: 1,
+                        y: 0,
+                        scale: 1,
+                        transition: {
+                          duration: 0.14,
+                          ease: [0.23, 1, 0.32, 1],
+                        },
+                      }}
+                      exit={{
+                        opacity: 0,
+                        y: 3,
+                        scale: 0.96,
+                        transition: { duration: 0.1, ease: "easeOut" },
+                      }}
+                      aria-hidden="true"
+                    >
+                      <div className="forecast-popover-title">
+                        Day {hoveredDay + 1} ·{" "}
+                        {new Date(
+                          Number(
+                            summary.forecast[hoveredDay].timestamp - 86400n,
+                          ) * 1000,
+                        ).toLocaleDateString(undefined, {
+                          weekday: "short",
+                          month: "short",
+                          day: "numeric",
+                        })}
+                      </div>
+                      <div className="forecast-popover-row">
+                        <span>
+                          <i className="incoming-dot" /> Incoming
+                        </span>
+                        <strong>
+                          {formatAmount(
+                            summary.forecast[hoveredDay].incoming,
+                            3,
+                          )}{" "}
+                          QMS
+                        </strong>
+                      </div>
+                      <div className="forecast-popover-row">
+                        <span>
+                          <i className="outgoing-dot" /> Outgoing
+                        </span>
+                        <strong>
+                          {formatAmount(
+                            summary.forecast[hoveredDay].outgoing,
+                            3,
+                          )}{" "}
+                          QMS
+                        </strong>
+                      </div>
+                    </motion.div>
+                  ) : null}
+                </AnimatePresence>
                 {summary.forecast.map((day, index) => (
-                  <div className="forecast-day" key={index}>
+                  <div
+                    className={`forecast-day ${hoveredDay === index ? "is-active" : ""}`}
+                    key={`${forecastDays}-${index}`}
+                    onPointerEnter={(event) => {
+                      if (event.pointerType !== "touch") setHoveredDay(index);
+                    }}
+                  >
                     <div className="bar-pair">
                       <div
                         className="forecast-bar incoming-bar"
-                        style={{ height: `${height(day.incoming)}%` }}
-                        title={`Day ${index + 1}: ${formatAmount(day.incoming)} QMS incoming`}
+                        style={{
+                          height: `${height(day.incoming)}%`,
+                          animationDelay: `${Math.min(index * 14, 180)}ms`,
+                        }}
                       />
                       <div
                         className="forecast-bar outgoing-bar"
-                        style={{ height: `${height(day.outgoing)}%` }}
-                        title={`Day ${index + 1}: ${formatAmount(day.outgoing)} QMS outgoing`}
+                        style={{
+                          height: `${height(day.outgoing)}%`,
+                          animationDelay: `${Math.min(index * 14 + 25, 200)}ms`,
+                        }}
                       />
                     </div>
                     {forecastDays === 7 || index % 5 === 0 ? (
@@ -361,6 +445,7 @@ export function Dashboard() {
               recent.map((stream) => {
                 const incoming = sameAddress(wallet.account, stream.recipient);
                 const self = sameAddress(stream.sender, stream.recipient);
+                const values = accounting(stream, data!.timestamp);
                 return (
                   <a
                     className="dashboard-stream"
@@ -393,6 +478,11 @@ export function Dashboard() {
                             : "Outgoing"}{" "}
                         · Stream #{stream.id.toString()}
                       </span>
+                      <StreamRibbon
+                        deposit={stream.deposit}
+                        withdrawn={stream.withdrawn}
+                        available={values.available}
+                      />
                     </div>
                     <span className="status-chip">
                       {streamStatus(stream, data!.timestamp)}
@@ -421,9 +511,11 @@ export function Dashboard() {
             All {data!.streams.length} streams · confirmed block{" "}
             {data!.blockNumber.toString()}
             {data!.finalizedBlock !== undefined ? (
-              <span className="pq-badge" title="Blocks at or below this height are permanently finalized by QMS's post-quantum finality layer.">
-                {" "}
-                · <ShieldCheck size={13} /> PQ-finalized #
+              <span
+                className="pq-pill"
+                title="Blocks at or below this height are permanently finalized by QMS's post-quantum finality layer."
+              >
+                <ShieldCheck size={13} /> PQ-finalized #
                 {data!.finalizedBlock.toString()}
               </span>
             ) : null}

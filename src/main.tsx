@@ -9,6 +9,7 @@ import "./styles/dialogs.css";
 import "./styles/workspace.css";
 import "./styles/home.css";
 import "./styles/motion.css";
+import "./styles/theme.css";
 import App from "./App";
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

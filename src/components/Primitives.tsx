@@ -216,3 +216,61 @@ export function PageHeading({
     </div>
   );
 }
+
+export function MorphLabel({
+  text,
+  busy = false,
+}: {
+  text: string;
+  busy?: boolean;
+}) {
+  return (
+    <span className="morph-label">
+      {busy ? <span className="button-spinner" aria-hidden="true" /> : null}
+      <AnimatePresence mode="popLayout" initial={false}>
+        <motion.span
+          key={text}
+          style={{ display: "inline-block" }}
+          initial={{ opacity: 0, filter: "blur(2px)" }}
+          animate={{ opacity: 1, filter: "blur(0px)" }}
+          exit={{ opacity: 0, filter: "blur(2px)" }}
+          transition={{ duration: 0.16, ease: DIALOG_EASE }}
+        >
+          {text}
+        </motion.span>
+      </AnimatePresence>
+    </span>
+  );
+}
+
+export function StreamRibbon({
+  deposit,
+  withdrawn,
+  available,
+}: {
+  deposit: bigint;
+  withdrawn: bigint;
+  available: bigint;
+}) {
+  if (deposit <= 0n) return null;
+  const withdrawnPct = Math.min(
+    100,
+    Number((withdrawn * 1000n) / deposit) / 10,
+  );
+  const availablePct = Math.min(
+    100 - withdrawnPct,
+    Number((available * 1000n) / deposit) / 10,
+  );
+  return (
+    <span className="stream-ribbon" aria-hidden="true">
+      <span
+        className="stream-ribbon-withdrawn"
+        style={{ width: `${withdrawnPct}%` }}
+      />
+      <span
+        className="stream-ribbon-available"
+        style={{ width: `${availablePct}%` }}
+      />
+    </span>
+  );
+}

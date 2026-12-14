@@ -30,8 +30,10 @@ import {
   CopyButton,
   Dialog,
   ErrorNotice,
+  MorphLabel,
   PageHeading,
 } from "../components/Primitives";
+import { StreamDetailSkeleton } from "../components/Skeletons";
 import { ReviewDialog } from "../components/ReviewDialog";
 import { ActivityFeed } from "../components/ActivityFeed";
 import { Timeline } from "../components/Timeline";
@@ -65,12 +67,7 @@ export function StreamDetail({ id }: { id: bigint }) {
         <ErrorNotice message={error} retry={refresh} />
       </>
     );
-  if (!data?.detail)
-    return (
-      <p className="loading" role="status">
-        Reading this stream…
-      </p>
-    );
+  if (!data?.detail) return <StreamDetailSkeleton />;
   const stream = data.detail;
   const values = accounting(stream, data.timestamp);
   const self = sameAddress(stream.sender, stream.recipient);
@@ -199,14 +196,19 @@ export function StreamDetail({ id }: { id: bigint }) {
                 }
                 onClick={() => void action("withdraw")}
               >
-                {pendingAction
-                  ? "Transaction pending…"
-                  : loading
-                    ? "Preparing…"
-                    : !wallet.account
-                      ? "Connect to withdraw"
-                      : "Withdraw QMS"}
-                <ArrowUpRight size={18} />
+                <MorphLabel
+                  busy={pendingAction || loading}
+                  text={
+                    pendingAction
+                      ? "Transaction pending…"
+                      : loading
+                        ? "Preparing…"
+                        : !wallet.account
+                          ? "Connect to withdraw"
+                          : "Withdraw QMS"
+                  }
+                />
+                {!pendingAction && !loading ? <ArrowUpRight size={18} /> : null}
               </button>
               <span className="small muted">
                 {recipient
@@ -390,9 +392,8 @@ export function StreamDetail({ id }: { id: bigint }) {
       <p className="block-note small muted">
         Amounts confirmed at block {data.blockNumber.toString()}
         {data.finalizedBlock !== undefined ? (
-          <span className="pq-badge">
-            {" "}
-            · <ShieldCheck size={13} /> PQ-finalized #
+          <span className="pq-pill">
+            <ShieldCheck size={13} /> PQ-finalized #
             {data.finalizedBlock.toString()}
           </span>
         ) : null}{" "}

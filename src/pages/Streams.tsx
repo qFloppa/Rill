@@ -17,7 +17,9 @@ import {
   ContractNotice,
   ErrorNotice,
   PageHeading,
+  StreamRibbon,
 } from "../components/Primitives";
+import { StreamsSkeleton } from "../components/Skeletons";
 import { ReviewDialog } from "../components/ReviewDialog";
 
 type SortMode = "newest" | "ending" | "available" | "deposit";
@@ -184,9 +186,7 @@ export function Streams({ initialFilter = "All" }: { initialFilter?: string }) {
       ) : error ? (
         <ErrorNotice message={error} retry={refresh} />
       ) : !data ? (
-        <p className="loading" role="status">
-          Reading your streams…
-        </p>
+        <StreamsSkeleton />
       ) : data.count === 0n ? (
         <div className="empty-state">
           <h2>Your first minute starts here.</h2>
@@ -325,6 +325,11 @@ export function Streams({ initialFilter = "All" }: { initialFilter?: string }) {
                                 : "Outgoing"}
                             {stream.nonCancellable ? " · Locked" : ""}
                           </span>
+                          <StreamRibbon
+                            deposit={stream.deposit}
+                            withdrawn={stream.withdrawn}
+                            available={values.available}
+                          />
                         </div>
                         <span className="stream-row-status">
                           {streamStatus(stream, data.timestamp)}

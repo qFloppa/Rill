@@ -2,11 +2,15 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
+  AlertCircle,
   ArrowLeft,
   ArrowRightLeft,
   ArrowUpRight,
+  Check,
   Clock3,
   Menu,
+  Moon,
+  Sun,
   Wallet,
   X,
   LayoutGrid,
@@ -15,6 +19,7 @@ import {
   ContactRound,
 } from "lucide-react";
 import { useRill } from "../context/RillContext";
+import { useTheme } from "../hooks/useTheme";
 import { chain } from "../lib/config";
 import { shortAddress } from "../lib/domain";
 import { Dialog, ReceiptLink } from "./Primitives";
@@ -39,6 +44,7 @@ export function Shell({
   } = useRill();
   const [menu, setMenu] = useState(false);
   const [help, setHelp] = useState(false);
+  const { theme, toggle: toggleTheme } = useTheme();
   const activity = route === "/activity";
   const links = [
     {
@@ -116,6 +122,17 @@ export function Shell({
         <span className="brand-caption">Contributor payments</span>
         {renderNavigation(false)}
         <div className="rail-bottom">
+          <button
+            type="button"
+            className="theme-toggle"
+            onClick={toggleTheme}
+            aria-label={
+              theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
+            }
+          >
+            <span>{theme === "dark" ? "Light mode" : "Dark mode"}</span>
+            {theme === "dark" ? <Sun size={14} /> : <Moon size={14} />}
+          </button>
           <button className="text-button" onClick={() => setHelp(true)}>
             How streams work
             <ArrowUpRight size={14} />
@@ -149,6 +166,18 @@ export function Shell({
               : (links.find((link) => link.selected)?.label ?? "Overview")}
           </a>
           <div className="header-actions">
+            <button
+              type="button"
+              className="icon-button theme-toggle-mobile"
+              onClick={toggleTheme}
+              aria-label={
+                theme === "dark"
+                  ? "Switch to light mode"
+                  : "Switch to dark mode"
+              }
+            >
+              {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
+            </button>
             <button
               className="secondary wallet-button"
               onClick={() => setWalletOpen(true)}
@@ -219,37 +248,97 @@ export function Shell({
               {storageError}
             </p>
           ) : null}
-          {feedback ? (
-            <div
-              className={`notice transaction-notice ${feedback.state === "failed" ? "error" : ""}`}
-              role={feedback.state === "failed" ? "alert" : "status"}
-            >
-              <span>{feedback.message}</span>
-              {feedback.hash ? <ReceiptLink hash={feedback.hash} /> : null}
-              <button
-                className="icon-button"
-                aria-label="Dismiss notification"
-                onClick={() => setFeedback(undefined)}
-              >
-                <X size={15} />
-              </button>
-            </div>
-          ) : null}
-          {pending
-            .filter(
-              (tx) => tx.chainId === chain.id && tx.hash !== feedback?.hash,
-            )
-            .map((tx) => (
-              <div className="notice" role="status" key={tx.hash}>
-                <span>
-                  {tx.action === "deploy" ? "Deployment" : "Transaction"}{" "}
-                  pending. Waiting for a block confirmation.
-                </span>
-                <ReceiptLink hash={tx.hash} />
-              </div>
-            ))}
           <div className="route-content" key={route}>{children}</div>
         </main>
+        <div className="toast-stack" aria-live="polite">
+          <AnimatePresence>
+            {feedback ? (
+              <motion.div
+                key={`feedback-${feedback.hash ?? feedback.message}`}
+                className={`toast-card transaction-notice ${feedback.state === "failed" ? "error" : feedback.state}`}
+                role={feedback.state === "failed" ? "alert" : "status"}
+                drag="x"
+                dragConstraints={{ left: 0, right: 0 }}
+                dragElastic={0.45}
+                onDragEnd={(_, info) => {
+                  if (Math.abs(info.offset.x) > 80 || Math.abs(info.velocity.x) > 220) {
+                    setFeedback(undefined);
+                  }
+                }}
+                initial={{ opacity: 0, y: 16, scale: 0.96 }}
+                animate={{
+                  opacity: 1,
+                  y: 0,
+                  scale: 1,
+                  transition: { duration: 0.22, ease: [0.23, 1, 0.32, 1] },
+                }}
+                exit={{
+                  opacity: 0,
+                  y: 8,
+                  scale: 0.96,
+                  transition: { duration: 0.14, ease: "easeOut" },
+                }}
+              >
+                <span className="toast-icon" aria-hidden="true">
+                  {feedback.state === "failed" ? (
+                    <AlertCircle size={15} />
+                  ) : feedback.state === "confirmed" ? (
+                    <Check size={15} />
+                  ) : (
+                    <span className="toast-spinner" />
+                  )}
+                </span>
+                <div className="toast-body">
+                  <span>{feedback.message}</span>
+                  {feedback.hash ? <ReceiptLink hash={feedback.hash} /> : null}
+                </div>
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label="Dismiss notification"
+                  onClick={() => setFeedback(undefined)}
+                >
+                  <X size={15} />
+                </button>
+              </motion.div>
+            ) : null}
+            {pending
+              .filter(
+                (tx) => tx.chainId === chain.id && tx.hash !== feedback?.hash,
+              )
+              .map((tx) => (
+                <motion.div
+                  className="toast-card"
+                  role="status"
+                  key={tx.hash}
+                  initial={{ opacity: 0, y: 16, scale: 0.96 }}
+                  animate={{
+                    opacity: 1,
+                    y: 0,
+                    scale: 1,
+                    transition: { duration: 0.22, ease: [0.23, 1, 0.32, 1] },
+                  }}
+                  exit={{
+                    opacity: 0,
+                    y: 8,
+                    scale: 0.96,
+                    transition: { duration: 0.14, ease: "easeOut" },
+                  }}
+                >
+                  <span className="toast-icon" aria-hidden="true">
+                    <span className="toast-spinner" />
+                  </span>
+                  <div className="toast-body">
+                    <span>
+                      {tx.action === "deploy" ? "Deployment" : "Transaction"}{" "}
+                      pending. Waiting for a block confirmation.
+                    </span>
+                    <ReceiptLink hash={tx.hash} />
+                  </div>
+                </motion.div>
+              ))}
+          </AnimatePresence>
+        </div>
         <footer>
           <span>
             {route === "/"

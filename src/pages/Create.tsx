@@ -20,6 +20,7 @@ import { friendlyError } from "../lib/transactions";
 import {
   ContractNotice,
   ErrorNotice,
+  MorphLabel,
   PageHeading,
 } from "../components/Primitives";
 import { ReviewDialog } from "../components/ReviewDialog";
@@ -428,12 +429,17 @@ export function Create({
             className="primary"
             disabled={loading || !!requestError}
           >
-            {loading
-              ? "Estimating network fee…"
-              : wallet.account
-                ? "Review stream"
-                : "Connect wallet to review"}
-            <ArrowUpRight size={17} />
+            <MorphLabel
+              busy={loading}
+              text={
+                loading
+                  ? "Estimating network fee…"
+                  : wallet.account
+                    ? "Review stream"
+                    : "Connect wallet to review"
+              }
+            />
+            {!loading ? <ArrowUpRight size={17} /> : null}
           </button>
           <p className="small muted review-caption">
             You will review the network fee before signing.
@@ -455,7 +461,11 @@ export function Create({
           <p className="small muted">Preview · not started</p>
           <div className="row-between payment-route">
             <span>You</span>
-            <ArrowRight size={21} />
+            <span
+              className={`route-track ${value > 0n ? "is-active" : ""}`}
+              aria-hidden="true"
+            />
+            <ArrowRight size={18} />
             <span>
               {self || sameAddress(address, wallet.account)
                 ? "You"
@@ -466,6 +476,20 @@ export function Create({
           </div>
           <p className="small muted">Total payment</p>
           <p className="payment-amount">{formatAmount(value)} QMS</p>
+          <AnimatePresence>
+            {nonCancellable && isV3 ? (
+              <motion.span
+                key="lock-pill"
+                className="preview-lock-pill"
+                initial={{ opacity: 0, scale: 0.94, y: -4 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.94, y: -4 }}
+                transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+              >
+                <Lock size={12} /> Locked · Non-cancellable
+              </motion.span>
+            ) : null}
+          </AnimatePresence>
           <dl className="facts">
             <div>
               <dt>Duration</dt>
@@ -485,8 +509,9 @@ export function Create({
                 </button>
               </dt>
               <dd>
-                ≈ {formatRate(value, duration, rateUnit.seconds)} QMS /{" "}
-                {rateUnit.label}
+                <MorphLabel
+                  text={`≈ ${formatRate(value, duration, rateUnit.seconds)} QMS / ${rateUnit.label}`}
+                />
               </dd>
             </div>
             <div>
@@ -494,7 +519,10 @@ export function Create({
               <dd>{chain.name}</dd>
             </div>
           </dl>
-          <div className="mini-timeline" aria-hidden="true">
+          <div
+            className={`mini-timeline ${value > 0n ? "is-active" : ""}`}
+            aria-hidden="true"
+          >
             {Array.from({ length: 30 }, (_, i) => (
               <i key={i} />
             ))}
