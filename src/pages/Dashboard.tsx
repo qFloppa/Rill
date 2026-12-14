@@ -30,6 +30,7 @@ import {
 } from "../components/Primitives";
 import { ReviewDialog } from "../components/ReviewDialog";
 import { V2Notice } from "../components/WorkspaceFields";
+import { RollingNumber } from "../components/RollingNumber";
 
 export function Dashboard() {
   const { wallet, contract, prepare, busy } = useRill();
@@ -136,7 +137,11 @@ export function Dashboard() {
                 <ArrowDownLeft size={16} /> Available to withdraw
               </span>
               <p data-testid="available-total">
-                {formatAmount(summary.available, 3)} <small>QMS</small>
+                <RollingNumber
+                  value={formatAmount(summary.available, 3)}
+                  flashOnChange
+                />{" "}
+                <small>QMS</small>
               </p>
               {data?.version === 3 && claimable.length > 1 ? (
                 <button
@@ -158,14 +163,22 @@ export function Dashboard() {
             <section className="metric">
               <span>Coming to you</span>
               <p>
-                {formatAmount(summary.incoming, 3)} <small>QMS</small>
+                <RollingNumber
+                  value={formatAmount(summary.incoming, 3)}
+                  flashOnChange
+                />{" "}
+                <small>QMS</small>
               </p>
               <small>Still scheduled · incoming</small>
             </section>
             <section className="metric">
               <span>Committed to others</span>
               <p data-testid="outgoing-total">
-                {formatAmount(summary.outgoing)} <small>QMS</small>
+                <RollingNumber
+                  value={formatAmount(summary.outgoing)}
+                  flashOnChange
+                />{" "}
+                <small>QMS</small>
               </p>
               <small>Still scheduled · outgoing</small>
             </section>

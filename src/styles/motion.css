@@ -79,12 +79,196 @@ textarea:focus-visible {
   animation-delay: 35ms;
 }
 .preview-image img {
-  animation: image-enter 560ms var(--ease-out) both;
+  animation:
+    image-enter 560ms var(--ease-out) both,
+    water-drift 18s ease-in-out infinite alternate;
+  animation-play-state: running, paused;
+}
+.stream-preview[data-playing="true"] .preview-image img {
+  animation-play-state: running, running;
+}
+.preview-water-shimmer {
+  animation: water-shimmer 7.5s linear infinite;
+  animation-play-state: paused;
+}
+.stream-preview[data-playing="true"] .preview-water-shimmer {
+  animation-play-state: running;
 }
 
+/* Rolling chronograph odometer numerals */
+.rolling-number {
+  display: inline-flex;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.16;
+  transition: color 320ms ease-out;
+}
+.rolling-number.is-flashing {
+  color: var(--action);
+}
+.odometer-digit,
+.odometer-static {
+  position: relative;
+  display: inline-block;
+  height: 1.16em;
+  line-height: 1.16em;
+  overflow: hidden;
+}
+.odometer-digit {
+  color: transparent;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #000 6%,
+    #000 94%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #000 6%,
+    #000 94%,
+    transparent 100%
+  );
+}
+.odometer-digit::before {
+  content: "0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9";
+  white-space: pre;
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  text-align: center;
+  line-height: 1.16em;
+  color: var(--ink);
+  transform: translateY(calc(var(--digit, 0) * -10%));
+  transition:
+    transform 240ms var(--ease-out),
+    color 320ms ease-out;
+  will-change: transform;
+  pointer-events: none;
+}
+.rolling-number.is-flashing .odometer-digit::before {
+  color: var(--action);
+}
+
+/* Interactive 60-tick Swiss chronograph */
+.chronograph {
+  position: relative;
+}
+.chronograph .preview-ticks,
+.chronograph .timeline-bars {
+  position: relative;
+  overflow: visible;
+}
 .preview-ticks i,
 .timeline-bars > i {
-  transition: background-color 220ms ease-out;
+  transform-origin: bottom center;
+  transition:
+    background-color 220ms ease-out,
+    transform 160ms var(--ease-out),
+    box-shadow 180ms ease-out;
+}
+.preview-ticks i.is-frontier,
+.timeline-bars > i.is-frontier {
+  background: var(--action);
+  box-shadow: 0 0 10px rgba(47, 93, 218, 0.45);
+}
+.chronograph.is-cascade .timeline-bars > i {
+  animation: tick-cascade 280ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 4ms);
+}
+.chronograph-sheen {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: 2px;
+}
+.chronograph-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.48) 50%,
+    transparent 100%
+  );
+  transform: translateX(-110%);
+  animation: chronograph-sweep 3.2s var(--ease-in-out) infinite;
+}
+.chronograph-frontier {
+  position: absolute;
+  top: -5px;
+  bottom: 0;
+  width: 1.5px;
+  background: linear-gradient(180deg, var(--action) 0%, rgba(47, 93, 218, 0.2) 100%);
+  transform: translateX(-50%);
+  pointer-events: none;
+  transition: left 250ms linear;
+}
+.chronograph-frontier::before {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--action);
+  box-shadow: 0 0 0 3px rgba(47, 93, 218, 0.2);
+  transform: translateX(-50%);
+}
+.chronograph-tooltip {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  transform: translateX(-50%);
+  z-index: 15;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #13243c;
+  color: #ffffff;
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: nowrap;
+  box-shadow:
+    0 2px 6px rgba(15, 29, 51, 0.2),
+    0 10px 24px -4px rgba(15, 29, 51, 0.28);
+  pointer-events: none;
+}
+.chronograph-tooltip-time {
+  color: #9cb4d6;
+  font-weight: 500;
+}
+.chronograph-tooltip-amount {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.chronograph-tooltip-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding-left: 8px;
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+  color: #d6e2f4;
+  font-size: 10.5px;
+}
+.chronograph-tooltip-state i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #8aa0be;
+}
+.chronograph-tooltip-state.state-withdrawn i {
+  background: #ffffff;
+}
+.chronograph-tooltip-state.state-available i {
+  background: #6c8eed;
 }
 .stream-preview[data-playing="true"] .preview-tag i {
   animation: preview-pulse 2s ease-in-out infinite;
@@ -126,6 +310,17 @@ textarea:focus-visible {
 }
 
 @media (hover: hover) and (pointer: fine) {
+  .stream-preview:hover .preview-spotlight {
+    opacity: 1;
+  }
+  .preview-ticks i.is-hovered,
+  .timeline-bars > i.is-hovered {
+    transform: scaleY(1.18);
+  }
+  .preview-ticks i.is-neighbor,
+  .timeline-bars > i.is-neighbor {
+    transform: scaleY(1.07);
+  }
   .primary:hover > .lucide-arrow-up-right,
   .workspace-actions > a:hover > svg:last-child {
     transform: translate(2px, -2px);
@@ -227,6 +422,41 @@ textarea:focus-visible {
     opacity: 0.4;
   }
 }
+@keyframes water-drift {
+  0% {
+    transform: scale(1.06) translate3d(-1.5%, -1%, 0);
+  }
+  100% {
+    transform: scale(1.08) translate3d(1.5%, 1%, 0);
+  }
+}
+@keyframes water-shimmer {
+  0% {
+    transform: translateX(-55%);
+  }
+  100% {
+    transform: translateX(55%);
+  }
+}
+@keyframes chronograph-sweep {
+  0% {
+    transform: translateX(-120%);
+  }
+  55%,
+  100% {
+    transform: translateX(140%);
+  }
+}
+@keyframes tick-cascade {
+  from {
+    opacity: 0;
+    transform: scaleY(0.25);
+  }
+  to {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
 
 /* Reduced motion: disable movement while preserving gentle opacity/color feedback. */
 @media (prefers-reduced-motion: reduce) {
@@ -236,6 +466,9 @@ textarea:focus-visible {
   .home-actions > a,
   .onboarding,
   .preview-image img,
+  .preview-water-shimmer,
+  .chronograph-sheen::after,
+  .chronograph.is-cascade .timeline-bars > i,
   .notice,
   .request-result,
   .payout-row,
@@ -243,6 +476,15 @@ textarea:focus-visible {
   .stream-preview[data-playing="true"] .preview-tag i,
   .preview-control svg {
     animation: none !important;
+  }
+  .odometer-digit::before,
+  .preview-progress-fill,
+  .chronograph-frontier {
+    transition: none !important;
+  }
+  .preview-spotlight,
+  .chronograph-sheen {
+    display: none;
   }
   .primary,
   .secondary,

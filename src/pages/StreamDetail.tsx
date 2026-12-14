@@ -35,6 +35,7 @@ import {
 import { ReviewDialog } from "../components/ReviewDialog";
 import { ActivityFeed } from "../components/ActivityFeed";
 import { Timeline } from "../components/Timeline";
+import { RollingNumber } from "../components/RollingNumber";
 
 export function StreamDetail({ id }: { id: bigint }) {
   const { contract, wallet, prepare, setWalletOpen, busy, pending } = useRill();
@@ -180,7 +181,8 @@ export function StreamDetail({ id }: { id: bigint }) {
               className={`available-amount ${formatAmount(values.available).length > 12 ? "long-amount" : ""}`}
               data-testid="available"
             >
-              {formatAmount(values.available)} <span>QMS</span>
+              <RollingNumber value={formatAmount(values.available)} flashOnChange />{" "}
+              <span>QMS</span>
             </p>
             <div className="withdraw-actions">
               <button

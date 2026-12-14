@@ -1,5 +1,7 @@
 import { accounting, formatAmount, formatRemaining } from "../lib/domain";
 import type { Stream } from "../lib/domain";
+import { ChronographTicks } from "./ChronographTicks";
+import type { TickState } from "./ChronographTicks";
 
 export function Timeline({
   stream,
@@ -14,7 +16,8 @@ export function Timeline({
     timestamp < stream.startTime ? Number(stream.startTime - timestamp) : 0;
   const remaining =
     timestamp < stream.endTime ? Number(stream.endTime - timestamp) : 0;
-  const ticks = Array.from({ length: 60 }, (_, i) => {
+  const isStreaming = !stream.cancelledAt && startsIn === 0 && remaining > 0;
+  const ticks: TickState[] = Array.from({ length: 60 }, (_, i) => {
     const share = (stream.deposit * BigInt(i + 1)) / 60n;
     return share <= stream.withdrawn
       ? "withdrawn"
@@ -48,11 +51,22 @@ export function Timeline({
                 : "Fully unlocked"}
         </span>
       </div>
-      <div className="timeline-bars" aria-label="Confirmed payment timeline">
-        {ticks.map((state, index) => (
-          <i className={state} key={index} />
-        ))}
-      </div>
+      <ChronographTicks
+        ticks={ticks}
+        className="timeline-bars"
+        live={isStreaming}
+        cascade
+        ariaLabel="Confirmed payment timeline"
+        inspect={(index, state) => {
+          const share = (stream.deposit * BigInt(index + 1)) / 60n;
+          const elapsedAtTick = (duration * BigInt(index + 1)) / 60n;
+          return {
+            time: timeLabel(elapsedAtTick),
+            amount: `${formatAmount(share)} QMS`,
+            state,
+          };
+        }}
+      />
       <div className="timeline-scale">
         {[0n, 1n, 2n, 3n, 4n].map((index) => (
           <span key={index.toString()}>
