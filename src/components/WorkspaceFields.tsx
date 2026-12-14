@@ -136,7 +136,7 @@ export function V2Notice() {
   return (
     <div className="notice">
       <span>
-        This deployment supports individual streams. Deploy Rill V3 to unlock
+        This deployment supports individual streams. Deploy rillX V3 to unlock
         names, batch payouts, scheduled starts, and batch claims.
       </span>
       <a className="text-link" href="#/setup">

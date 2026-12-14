@@ -55,15 +55,17 @@ summary:focus-visible {
   color: var(--muted);
 }
 .workspace-panel {
-  border: 1px solid var(--rule);
-  border-radius: 12px;
+  border: 1px solid #dfe5f0;
+  border-radius: 14px;
   padding: 26px;
   min-width: 0;
-  background: #fff;
+  background: var(--bg);
+  box-shadow: var(--shadow-xs), var(--inner-highlight);
 }
 .soft-panel {
   background: var(--soft);
-  border-color: transparent;
+  border-color: var(--rule);
+  box-shadow: none;
 }
 .workspace-columns {
   display: grid;
@@ -372,14 +374,19 @@ dialog textarea {
 }
 .metric {
   min-width: 0;
-  border: 1px solid var(--rule);
-  border-radius: 10px;
+  border: 1px solid #dfe5f0;
+  border-radius: 14px;
   padding: 22px 20px;
-  background: #fff;
+  background: var(--bg);
+  box-shadow: var(--shadow-xs), var(--inner-highlight);
 }
 .metric-featured {
-  background: #f0f4ff;
-  border-color: #dbe5fa;
+  background: linear-gradient(180deg, #f3f7ff 0%, #eaf1ff 100%);
+  border-color: #d0defa;
+  box-shadow:
+    0 1px 2px rgba(47, 93, 218, 0.06),
+    0 8px 20px -6px rgba(47, 93, 218, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 .metric > span {
   display: flex;
@@ -638,8 +645,10 @@ dialog textarea {
   display: flex;
   align-items: center;
   gap: 16px;
-  border: 1px solid var(--rule);
-  border-radius: 10px;
+  border: 1px solid #dfe5f0;
+  border-radius: 12px;
+  background: var(--bg);
+  box-shadow: var(--shadow-xs), var(--inner-highlight);
 }
 .workspace-actions > a > div {
   display: flex;
@@ -890,22 +899,38 @@ dialog textarea {
 }
 .period-toggle {
   display: inline-flex;
+  padding: 3px;
+  gap: 2px;
   border: 1px solid var(--rule);
-  border-radius: 6px;
-  overflow: hidden;
+  border-radius: 9px;
+  background: var(--soft);
 }
 .period-toggle button {
-  padding: 5px 11px;
-  font-size: 11px;
+  position: relative;
+  padding: 5px 12px;
+  font-size: 12px;
   font-weight: 500;
   border: 0;
+  border-radius: 6px;
   background: transparent;
   color: var(--muted);
   cursor: pointer;
+  isolation: isolate;
+}
+.period-toggle button > .segmented-label {
+  position: relative;
+  z-index: 1;
 }
 .period-toggle button[aria-pressed="true"] {
-  background: var(--ink);
   color: #fff;
+}
+.period-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #213a5e 0%, #14253e 100%);
+  box-shadow: 0 1px 3px rgba(22, 41, 68, 0.25);
+  z-index: 0;
 }
 .forecast-30 {
   gap: 3px;

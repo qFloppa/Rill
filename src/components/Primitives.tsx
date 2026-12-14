@@ -1,8 +1,12 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
+import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import { ArrowUpRight, Check, Copy, X } from "lucide-react";
 import { explorerUrl } from "../lib/config";
 import { shortAddress } from "../lib/domain";
+
+const DIALOG_EASE = [0.23, 1, 0.32, 1] as const;
 
 export function Dialog({
   title,
@@ -13,38 +17,86 @@ export function Dialog({
   children: ReactNode;
   onClose: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const titleId = useId();
+  const isPresent = useIsPresent();
+
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
-    const element = dialog.current!;
-    element.showModal();
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const frame = requestAnimationFrame(() => {
+      if (!panel.current?.contains(document.activeElement)) {
+        panel.current?.focus();
+      }
+    });
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onCloseRef.current();
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
     return () => {
-      element.close();
+      cancelAnimationFrame(frame);
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = prevOverflow;
       previous?.focus();
     };
   }, []);
-  return (
-    <dialog
-      ref={dialog}
-      aria-labelledby={titleId}
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
+
+  return createPortal(
+    <motion.div
+      className="dialog-backdrop"
+      aria-hidden={!isPresent || undefined}
+      inert={!isPresent || undefined}
+      style={!isPresent ? { pointerEvents: "none" } : undefined}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1, transition: { duration: 0.18, ease: "easeOut" } }}
+      exit={{ opacity: 0, transition: { duration: 0.14, ease: "easeOut" } }}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
       }}
     >
-      <button
-        className="icon-button dialog-close"
-        onClick={onClose}
-        aria-label="Close dialog"
+      <motion.div
+        ref={panel}
+        className="dialog-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        initial={{ opacity: 0, scale: 0.96, y: 8 }}
+        animate={{
+          opacity: 1,
+          scale: 1,
+          y: 0,
+          transition: { duration: 0.21, ease: DIALOG_EASE },
+        }}
+        exit={{
+          opacity: 0,
+          scale: 0.98,
+          y: 4,
+          transition: { duration: 0.14, ease: "easeOut" },
+        }}
       >
-        <X size={19} />
-      </button>
-      <h2 id={titleId}>{title}</h2>
-      {children}
-    </dialog>
+        <button
+          type="button"
+          className="icon-button dialog-close"
+          onClick={onClose}
+          aria-label="Close dialog"
+        >
+          <X size={19} />
+        </button>
+        <h2 id={titleId}>{title}</h2>
+        {children}
+      </motion.div>
+    </motion.div>,
+    document.body,
   );
 }
+
 export function CopyButton({
   value,
   label,
@@ -55,25 +107,51 @@ export function CopyButton({
   compact?: boolean;
 }) {
   const [state, setState] = useState("");
+  const timer = useRef<number>(undefined);
+
+  useEffect(
+    () => () => {
+      if (timer.current !== undefined) window.clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  const copied = state === "Copied";
+
   return (
     <button
       type="button"
-      className={`copy-button ${compact ? "compact" : ""}`}
+      className={`copy-button ${compact ? "compact" : ""} ${copied ? "copied" : ""}`}
       title={value}
       aria-label={label ? `${label}: ${value}` : `Copy ${value}`}
       onClick={async () => {
+        if (timer.current !== undefined) window.clearTimeout(timer.current);
         try {
           await navigator.clipboard.writeText(value);
           setState("Copied");
+          timer.current = window.setTimeout(() => setState(""), 1800);
         } catch {
           setState("Select and copy the address below");
         }
       }}
     >
       {label ?? shortAddress(value)}
-      {state === "Copied" ? <Check size={14} /> : <Copy size={14} />}
+      <span className="copy-button-icon" aria-hidden="true">
+        <AnimatePresence mode="popLayout" initial={false}>
+          <motion.span
+            key={copied ? "check" : "copy"}
+            style={{ display: "inline-flex" }}
+            initial={{ opacity: 0, scale: 0.84, filter: "blur(2px)" }}
+            animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
+            exit={{ opacity: 0, scale: 0.84, filter: "blur(2px)" }}
+            transition={{ duration: 0.16, ease: DIALOG_EASE }}
+          >
+            {copied ? <Check size={14} /> : <Copy size={14} />}
+          </motion.span>
+        </AnimatePresence>
+      </span>
       <span
-        className={state === "Copied" ? "sr-only" : "copy-status"}
+        className={copied ? "sr-only" : "copy-status"}
         role="status"
       >
         {state}
@@ -81,6 +159,7 @@ export function CopyButton({
     </button>
   );
 }
+
 export function ReceiptLink({ hash }: { hash: string }) {
   const url = explorerUrl("tx", hash);
   return url ? (
@@ -91,6 +170,7 @@ export function ReceiptLink({ hash }: { hash: string }) {
     <CopyButton value={hash} label="Copy transaction hash" />
   );
 }
+
 export function ErrorNotice({
   message,
   retry,
@@ -105,16 +185,18 @@ export function ErrorNotice({
     </div>
   );
 }
+
 export function ContractNotice() {
   return (
     <div className="notice">
-      Rill needs a deployed stream contract on this network.{" "}
+      rillX needs a deployed stream contract on this network.{" "}
       <a href="#/setup">
-        Set up Rill <ArrowUpRight size={14} />
+        Set up rillX <ArrowUpRight size={14} />
       </a>
     </div>
   );
 }
+
 export function PageHeading({
   title,
   subtitle,

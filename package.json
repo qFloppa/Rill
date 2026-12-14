@@ -5,6 +5,9 @@
   "type": "module",
   "scripts": {
     "contracts:compile": "node scripts/compile-contract.mjs",
+    "rill:activity": "node .superpowers/rill/activity.mjs",
+    "rill:overnight": "node .superpowers/rill/overnight.mjs",
+    "test:rill": "npm run contracts:compile && node --test --test-concurrency=1 .superpowers/rill/overnight.test.mjs .superpowers/rill/activity.test.mjs",
     "test:contracts": "npm run contracts:compile && node --test --test-concurrency=1 tests/contracts.test.mjs",
     "chain": "node scripts/local-chain.mjs",
     "deploy": "npm run contracts:compile && node scripts/deploy.mjs",
@@ -19,6 +22,7 @@
     "@fontsource/dm-sans": "^5.3.0",
     "@fontsource/instrument-serif": "^5.3.0",
     "lucide-react": "^1.70.0",
+    "motion": "^15.0.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "viem": "2.57.17"

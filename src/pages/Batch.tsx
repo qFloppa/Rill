@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AnimatePresence } from "motion/react";
 import {
   ArrowUpRight,
   Bookmark,
@@ -414,134 +415,142 @@ export function Batch() {
           </p>
         </aside>
       </div>
-      {review ? (
-        <ReviewDialog review={review} onClose={() => setReview(undefined)} />
-      ) : null}
-      {savingDraft ? (
-        <Dialog
-          title="Save payout draft"
-          onClose={() => setSavingDraft(false)}
-        >
-          <p className="muted">
-            Saved locally in this browser so you can reuse this contributor list
-            next cycle.
-          </p>
-          <div className="field">
-            <label htmlFor="draft-name">Draft name</label>
-            <input
-              id="draft-name"
-              value={draftName}
-              onChange={(event) => setDraftName(event.target.value)}
-              placeholder="Monthly engineering payroll"
-              autoFocus
-            />
-          </div>
-          {draftError ? <ErrorNotice message={draftError} /> : null}
-          <button
-            className="primary full"
-            onClick={() => {
-              try {
-                saveDraft(
-                  draftName,
-                  duration,
-                  rows.map(({ recipient, amount, label, duration: d }) => ({
-                    recipient,
-                    amount,
-                    label,
-                    ...(d ? { duration: d } : {}),
-                  })),
-                );
-                setSavingDraft(false);
-              } catch (issue) {
-                setDraftError((issue as Error).message);
-              }
-            }}
-          >
-            Save draft
-          </button>
-        </Dialog>
-      ) : null}
-      {importing ? (
-        <Dialog
-          title="Bring your payout list."
-          onClose={() => setImporting(false)}
-        >
-          <p className="muted">
-            Paste a CSV or choose a file. Use the headers{" "}
-            <code>recipient,amount,name</code> (or{" "}
-            <code>recipient,amount,name,duration</code> for per-row seconds).
-            Importing replaces the current rows.
-          </p>
-          <div className="action-row">
-            <label className="file-upload">
-              Choose CSV file
-              <input
-                type="file"
-                accept=".csv,text/csv"
-                onChange={async (event) => {
-                  const file = event.target.files?.[0];
-                  if (!file) return;
-                  if (file.size > 50000) {
-                    setCsvError(
-                      "CSV is too large. Import up to 25 recipients.",
-                    );
-                    return;
-                  }
-                  try {
-                    setCsv(await file.text());
-                    setCsvError("");
-                  } catch {
-                    setCsvError(
-                      "The file could not be read. Try pasting its contents.",
-                    );
-                  }
-                }}
-              />
-            </label>
-            <button
-              type="button"
-              className="text-button accent"
-              onClick={() =>
-                downloadTextFile(
-                  "rill-sample-payouts.csv",
-                  "recipient,amount,name\n0x000000000000000000000000000000000000dEaD,10,Design retainer\n",
-                )
-              }
-            >
-              Download sample CSV
-            </button>
-          </div>
-          <label htmlFor="csv-input">CSV contents</label>
-          <textarea
-            id="csv-input"
-            value={csv}
-            onChange={(event) => setCsv(event.target.value)}
-            rows={7}
-            placeholder={"recipient,amount,name\n0x…,10,Design retainer"}
-            spellCheck={false}
+      <AnimatePresence>
+        {review ? (
+          <ReviewDialog
+            key="batch-review"
+            review={review}
+            onClose={() => setReview(undefined)}
           />
-          {csvError ? <ErrorNotice message={csvError} /> : null}
-          <button
-            className="primary full"
-            onClick={() => {
-              try {
-                setRows(
-                  parsePayoutCsv(csv).map((row) => ({
-                    ...row,
-                    key: crypto.randomUUID(),
-                  })),
-                );
-                setImporting(false);
-                setError("");
-              } catch (issue) {
-                setCsvError((issue as Error).message);
-              }
-            }}
+        ) : null}
+        {savingDraft ? (
+          <Dialog
+            key="save-draft-dialog"
+            title="Save payout draft"
+            onClose={() => setSavingDraft(false)}
           >
-            Use these recipients
-          </button>
-        </Dialog>
-      ) : null}
+            <p className="muted">
+              Saved locally in this browser so you can reuse this contributor list
+              next cycle.
+            </p>
+            <div className="field">
+              <label htmlFor="draft-name">Draft name</label>
+              <input
+                id="draft-name"
+                value={draftName}
+                onChange={(event) => setDraftName(event.target.value)}
+                placeholder="Monthly engineering payroll"
+                autoFocus
+              />
+            </div>
+            {draftError ? <ErrorNotice message={draftError} /> : null}
+            <button
+              className="primary full"
+              onClick={() => {
+                try {
+                  saveDraft(
+                    draftName,
+                    duration,
+                    rows.map(({ recipient, amount, label, duration: d }) => ({
+                      recipient,
+                      amount,
+                      label,
+                      ...(d ? { duration: d } : {}),
+                    })),
+                  );
+                  setSavingDraft(false);
+                } catch (issue) {
+                  setDraftError((issue as Error).message);
+                }
+              }}
+            >
+              Save draft
+            </button>
+          </Dialog>
+        ) : null}
+        {importing ? (
+          <Dialog
+            key="import-csv-dialog"
+            title="Bring your payout list."
+            onClose={() => setImporting(false)}
+          >
+            <p className="muted">
+              Paste a CSV or choose a file. Use the headers{" "}
+              <code>recipient,amount,name</code> (or{" "}
+              <code>recipient,amount,name,duration</code> for per-row seconds).
+              Importing replaces the current rows.
+            </p>
+            <div className="action-row">
+              <label className="file-upload">
+                Choose CSV file
+                <input
+                  type="file"
+                  accept=".csv,text/csv"
+                  onChange={async (event) => {
+                    const file = event.target.files?.[0];
+                    if (!file) return;
+                    if (file.size > 50000) {
+                      setCsvError(
+                        "CSV is too large. Import up to 25 recipients.",
+                      );
+                      return;
+                    }
+                    try {
+                      setCsv(await file.text());
+                      setCsvError("");
+                    } catch {
+                      setCsvError(
+                        "The file could not be read. Try pasting its contents.",
+                      );
+                    }
+                  }}
+                />
+              </label>
+              <button
+                type="button"
+                className="text-button accent"
+                onClick={() =>
+                  downloadTextFile(
+                    "rill-sample-payouts.csv",
+                    "recipient,amount,name\n0x000000000000000000000000000000000000dEaD,10,Design retainer\n",
+                  )
+                }
+              >
+                Download sample CSV
+              </button>
+            </div>
+            <label htmlFor="csv-input">CSV contents</label>
+            <textarea
+              id="csv-input"
+              value={csv}
+              onChange={(event) => setCsv(event.target.value)}
+              rows={7}
+              placeholder={"recipient,amount,name\n0x…,10,Design retainer"}
+              spellCheck={false}
+            />
+            {csvError ? <ErrorNotice message={csvError} /> : null}
+            <button
+              className="primary full"
+              onClick={() => {
+                try {
+                  setRows(
+                    parsePayoutCsv(csv).map((row) => ({
+                      ...row,
+                      key: crypto.randomUUID(),
+                    })),
+                  );
+                  setImporting(false);
+                  setError("");
+                } catch (issue) {
+                  setCsvError((issue as Error).message);
+                }
+              }}
+            >
+              Use these recipients
+            </button>
+          </Dialog>
+        ) : null}
+      </AnimatePresence>
     </>
   );
 }

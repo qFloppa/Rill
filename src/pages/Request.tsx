@@ -35,7 +35,7 @@ export function Request() {
   ]);
   const link = generated.context === requestContext ? generated.url : "";
   const formattedMessage = link
-    ? `Payment request${label ? ` (${label})` : ""}: ${amount} QMS streaming over ${durationLabel(duration)} on ${chain.name}.\nReview and fund in Rill: ${link}`
+    ? `Payment request${label ? ` (${label})` : ""}: ${amount} QMS streaming over ${durationLabel(duration)} on ${chain.name}.\nReview and fund in rillX: ${link}`
     : "";
   function setLink(url: string) {
     setGenerated({ url, context: requestContext });
@@ -240,7 +240,7 @@ export function Request() {
             <li>
               <strong>Send it to your client</strong>
               <p>
-                They review the full amount, recipient, and network fee in Rill.
+                They review the full amount, recipient, and network fee in rillX.
               </p>
             </li>
             <li>

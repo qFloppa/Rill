@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -186,20 +187,24 @@ export function Dashboard() {
                   </p>
                 </div>
                 <div className="period-toggle" role="group" aria-label="Forecast range">
-                  <button
-                    type="button"
-                    aria-pressed={forecastDays === 7}
-                    onClick={() => setForecastDays(7)}
-                  >
-                    7D
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={forecastDays === 30}
-                    onClick={() => setForecastDays(30)}
-                  >
-                    30D
-                  </button>
+                  {([7, 30] as const).map((days) => (
+                    <button
+                      key={days}
+                      type="button"
+                      aria-pressed={forecastDays === days}
+                      onClick={() => setForecastDays(days)}
+                    >
+                      {forecastDays === days ? (
+                        <motion.span
+                          layoutId="forecast-period-pill"
+                          className="period-pill"
+                          transition={{ type: "spring", duration: 0.32, bounce: 0.14 }}
+                          aria-hidden="true"
+                        />
+                      ) : null}
+                      <span className="segmented-label">{days}D</span>
+                    </button>
+                  ))}
                 </div>
               </div>
               <div className="chart-legend">
@@ -409,7 +414,7 @@ export function Dashboard() {
                 {data!.finalizedBlock.toString()}
               </span>
             ) : null}
-            {data!.version ? ` · Rill V${data!.version}` : ""}
+            {data!.version ? ` · rillX V${data!.version}` : ""}
           </p>
         </>
       ) : null}
@@ -431,14 +436,20 @@ export function Dashboard() {
           <ArrowUpRight size={18} />
         </a>
       </div>
-      {review ? (
-        <ReviewDialog review={review} onClose={() => setReview(undefined)}>
-          <p className="review-amount">
-            {formatAmount(summary?.available ?? 0n)}{" "}
-            <span>QMS across {claimable.length} streams</span>
-          </p>
-        </ReviewDialog>
-      ) : null}
+      <AnimatePresence>
+        {review ? (
+          <ReviewDialog
+            key="dashboard-review"
+            review={review}
+            onClose={() => setReview(undefined)}
+          >
+            <p className="review-amount">
+              {formatAmount(summary?.available ?? 0n)}{" "}
+              <span>QMS across {claimable.length} streams</span>
+            </p>
+          </ReviewDialog>
+        ) : null}
+      </AnimatePresence>
     </>
   );
 }

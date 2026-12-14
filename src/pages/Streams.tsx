@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { ArrowDownLeft, ArrowUpRight, Search } from "lucide-react";
 import { useRill } from "../context/RillContext";
 import type { Review } from "../context/RillContext";
@@ -210,6 +211,14 @@ export function Streams({ initialFilter = "All" }: { initialFilter?: string }) {
                   }}
                 >
                   {item}
+                  {filter === item ? (
+                    <motion.span
+                      layoutId="streams-filter-indicator"
+                      className="tab-indicator"
+                      transition={{ type: "spring", duration: 0.32, bounce: 0.14 }}
+                      aria-hidden="true"
+                    />
+                  ) : null}
                 </button>
               ))}
             </div>
@@ -366,14 +375,20 @@ export function Streams({ initialFilter = "All" }: { initialFilter?: string }) {
           </p>
         </>
       )}
-      {review ? (
-        <ReviewDialog review={review} onClose={() => setReview(undefined)}>
-          <p className="review-amount">
-            {formatAmount(claimableTotal)}{" "}
-            <span>QMS across {claimable.length} streams</span>
-          </p>
-        </ReviewDialog>
-      ) : null}
+      <AnimatePresence>
+        {review ? (
+          <ReviewDialog
+            key="streams-review"
+            review={review}
+            onClose={() => setReview(undefined)}
+          >
+            <p className="review-amount">
+              {formatAmount(claimableTotal)}{" "}
+              <span>QMS across {claimable.length} streams</span>
+            </p>
+          </ReviewDialog>
+        ) : null}
+      </AnimatePresence>
     </>
   );
 }

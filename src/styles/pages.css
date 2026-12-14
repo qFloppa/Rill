@@ -60,20 +60,38 @@
 .duration-options {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid var(--rule);
+  border-radius: 11px;
+  background: var(--soft);
 }
 .duration-options button {
-  border: 1px solid var(--rule);
+  position: relative;
+  border: 0;
   border-radius: 8px;
   background: transparent;
-  height: 44px;
+  height: 40px;
   font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
   padding: 0 8px;
+  isolation: isolate;
+}
+.duration-options button > .segmented-label {
+  position: relative;
+  z-index: 1;
 }
 .duration-options button[aria-pressed="true"] {
-  background: var(--action);
-  border-color: var(--action);
   color: white;
+}
+.duration-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  background: linear-gradient(180deg, var(--action-top) 0%, var(--action-bottom) 100%);
+  box-shadow: var(--shadow-primary);
+  z-index: 0;
 }
 .duration-field > .small {
   margin-top: 12px;
@@ -112,9 +130,10 @@
   color: var(--error);
 }
 .payment-preview {
-  border: 1px solid var(--rule);
+  border: 1px solid #dbe2ee;
   border-radius: 16px;
-  background: var(--soft);
+  background: var(--bg);
+  box-shadow: var(--shadow-sm), var(--inner-highlight);
   padding: 28px;
 }
 .payment-preview > h2 {
@@ -175,10 +194,10 @@
   padding-top: 23px;
 }
 .withdraw-card {
-  background: white;
-  border: 1px solid var(--rule);
-  box-shadow: 0 8px 28px #182c4805;
-  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid #dbe2ee;
+  box-shadow: var(--shadow-md), var(--inner-highlight);
+  border-radius: 16px;
   padding: 30px 32px 32px;
   min-height: 244px;
 }
@@ -335,19 +354,28 @@
 }
 .filter-tabs {
   display: flex;
-  gap: 28px;
+  gap: 24px;
   border-bottom: 1px solid var(--rule);
 }
 .filter-tabs button {
+  position: relative;
   background: none;
   border: 0;
-  border-bottom: 2px solid transparent;
   color: var(--muted);
-  padding: 14px 0;
+  font-weight: 500;
+  padding: 12px 0;
 }
 .filter-tabs button[aria-pressed="true"] {
   color: var(--ink);
-  border-bottom-color: var(--ink);
+}
+.tab-indicator {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--action);
 }
 .stream-row {
   display: flex;

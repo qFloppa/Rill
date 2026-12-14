@@ -125,6 +125,7 @@ async function connect(page: Page) {
     .click();
   await page.getByRole("button", { name: "Local test wallet" }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.locator(".dialog-backdrop")).toHaveCount(0);
 }
 async function trial(page: Page) {
   await injectWallet(page);
@@ -506,7 +507,7 @@ test("approved first visit and missing-wallet flow render on desktop and mobile"
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
-  await expect(page).toHaveTitle("Rill — Payment streams");
+  await expect(page).toHaveTitle("rillX — Payment streams");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "A payment.A little at a time.",
   );
@@ -844,7 +845,7 @@ test("unverified contracts are rejected and wallet deployment produces a verifie
     .click();
   await expect(
     page
-      .getByText("This address is not a verified Rill contract", {
+      .getByText("This address is not a verified rillX contract", {
         exact: false,
       })
       .first(),
@@ -858,17 +859,17 @@ test("unverified contracts are rejected and wallet deployment produces a verifie
     .getByRole("button", { name: "Confirm in wallet", exact: true })
     .click();
   await expect(
-    page.getByRole("heading", { name: "Rill is ready." }),
+    page.getByRole("heading", { name: "rillX is ready." }),
   ).toBeVisible();
   const share = await page
-    .getByRole("link", { name: "Open Rill", exact: true })
+    .getByRole("link", { name: "Open rillX", exact: true })
     .getAttribute("href");
   expect(new URL(share!).searchParams.get("contract")).toMatch(
     /^0x[0-9a-fA-F]{40}$/,
   );
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: "Rill is ready." }),
+    page.getByRole("heading", { name: "rillX is ready." }),
   ).toBeVisible();
 });
 

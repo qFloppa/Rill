@@ -30,7 +30,7 @@ export function ReviewDialog({
           : review.action === "transferRecipient"
             ? "Rotate stream recipient"
             : review.action === "deploy"
-              ? "Deploy Rill"
+              ? "Deploy rillX"
               : review.action === "batch"
                 ? `Review ${review.payouts!.length} payouts`
                 : "Review your stream";

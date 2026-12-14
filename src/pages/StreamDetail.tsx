@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AnimatePresence } from "motion/react";
 import {
   ArrowUpRight,
   KeyRound,
@@ -403,93 +404,101 @@ export function StreamDetail({ id }: { id: bigint }) {
           Renew this stream <ArrowUpRight size={16} />
         </a>
       ) : null}
-      {rotating ? (
-        <Dialog
-          title="Rotate recipient address"
-          onClose={() => setRotating(false)}
-        >
-          <p className="muted">
-            Transfer remaining withdrawal rights for Stream #{id.toString()} to
-            another wallet—such as a hardware wallet or a future QMS
-            post-quantum smart account—without cancelling the stream.
-          </p>
-          <div className="field">
-            <label htmlFor="next-recipient">New recipient wallet</label>
-            <input
-              id="next-recipient"
-              value={nextRecipient}
-              onChange={(event) => setNextRecipient(event.target.value)}
-              placeholder="0x…"
-              spellCheck={false}
-              autoComplete="off"
-            />
-          </div>
-          {rotateError ? <ErrorNotice message={rotateError} /> : null}
-          <button
-            className="primary full"
-            disabled={loading || busy}
-            onClick={() => void prepareRotation()}
+      <AnimatePresence>
+        {rotating ? (
+          <Dialog
+            key="rotate-dialog"
+            title="Rotate recipient address"
+            onClose={() => setRotating(false)}
           >
-            {loading ? "Estimating network fee…" : "Review recipient rotation"}
-          </button>
-        </Dialog>
-      ) : null}
-      {savingContact ? (
-        <Dialog
-          title="Save as contact"
-          onClose={() => setSavingContact(undefined)}
-        >
-          <p className="small muted">{savingContact}</p>
-          <div className="field">
-            <label htmlFor="quick-contact-name">Contact name</label>
-            <input
-              id="quick-contact-name"
-              value={contactName}
-              onChange={(event) => setContactName(event.target.value)}
-              placeholder="Alex · Design"
-              autoFocus
-            />
-          </div>
-          {contactError ? <ErrorNotice message={contactError} /> : null}
-          <button
-            className="primary full"
-            onClick={() => {
-              try {
-                if (upsert(savingContact, contactName)) {
-                  setSavingContact(undefined);
-                }
-              } catch (issue) {
-                setContactError((issue as Error).message);
-              }
-            }}
-          >
-            Save contact
-          </button>
-        </Dialog>
-      ) : null}
-      {review ? (
-        <ReviewDialog review={review} onClose={() => setReview(undefined)}>
-          {review.action === "cancel" ? (
-            <>
-              <p>
-                The recipient keeps{" "}
-                <strong>{formatAmount(values.available)} QMS</strong> still
-                available to withdraw. About{" "}
-                <strong>{formatAmount(values.scheduled)} QMS</strong> returns to
-                you.
-              </p>
-              <p className="small muted">
-                These are estimates from the latest block. More QMS may unlock
-                before your cancellation confirms.
-              </p>
-            </>
-          ) : review.action === "withdraw" ? (
-            <p className="review-amount">
-              {formatAmount(values.available)} <span>QMS available</span>
+            <p className="muted">
+              Transfer remaining withdrawal rights for Stream #{id.toString()} to
+              another wallet—such as a hardware wallet or a future QMS
+              post-quantum smart account—without cancelling the stream.
             </p>
-          ) : null}
-        </ReviewDialog>
-      ) : null}
+            <div className="field">
+              <label htmlFor="next-recipient">New recipient wallet</label>
+              <input
+                id="next-recipient"
+                value={nextRecipient}
+                onChange={(event) => setNextRecipient(event.target.value)}
+                placeholder="0x…"
+                spellCheck={false}
+                autoComplete="off"
+              />
+            </div>
+            {rotateError ? <ErrorNotice message={rotateError} /> : null}
+            <button
+              className="primary full"
+              disabled={loading || busy}
+              onClick={() => void prepareRotation()}
+            >
+              {loading ? "Estimating network fee…" : "Review recipient rotation"}
+            </button>
+          </Dialog>
+        ) : null}
+        {savingContact ? (
+          <Dialog
+            key="contact-dialog"
+            title="Save as contact"
+            onClose={() => setSavingContact(undefined)}
+          >
+            <p className="small muted">{savingContact}</p>
+            <div className="field">
+              <label htmlFor="quick-contact-name">Contact name</label>
+              <input
+                id="quick-contact-name"
+                value={contactName}
+                onChange={(event) => setContactName(event.target.value)}
+                placeholder="Alex · Design"
+                autoFocus
+              />
+            </div>
+            {contactError ? <ErrorNotice message={contactError} /> : null}
+            <button
+              className="primary full"
+              onClick={() => {
+                try {
+                  if (upsert(savingContact, contactName)) {
+                    setSavingContact(undefined);
+                  }
+                } catch (issue) {
+                  setContactError((issue as Error).message);
+                }
+              }}
+            >
+              Save contact
+            </button>
+          </Dialog>
+        ) : null}
+        {review ? (
+          <ReviewDialog
+            key="detail-review"
+            review={review}
+            onClose={() => setReview(undefined)}
+          >
+            {review.action === "cancel" ? (
+              <>
+                <p>
+                  The recipient keeps{" "}
+                  <strong>{formatAmount(values.available)} QMS</strong> still
+                  available to withdraw. About{" "}
+                  <strong>{formatAmount(values.scheduled)} QMS</strong> returns to
+                  you.
+                </p>
+                <p className="small muted">
+                  These are estimates from the latest block. More QMS may unlock
+                  before your cancellation confirms.
+                </p>
+              </>
+            ) : review.action === "withdraw" ? (
+              <p className="review-amount">
+                {formatAmount(values.available)} <span>QMS available</span>
+              </p>
+            ) : null}
+          </ReviewDialog>
+        ) : null}
+      </AnimatePresence>
     </>
   );
 }

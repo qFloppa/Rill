@@ -36,7 +36,7 @@ export async function inspectContract(address: string, blockNumber?: bigint) {
           : undefined;
   if (!version)
     throw new Error(
-      "This address is not a verified Rill contract on this network.",
+      "This address is not a verified rillX contract on this network.",
     );
   return { address, version };
 }

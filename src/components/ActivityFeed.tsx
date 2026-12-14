@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { motion } from "motion/react";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -165,6 +166,14 @@ export function ActivityFeed({
               onClick={() => setTypeFilter(item.id)}
             >
               {item.label}
+              {typeFilter === item.id ? (
+                <motion.span
+                  layoutId="activity-filter-indicator"
+                  className="tab-indicator"
+                  transition={{ type: "spring", duration: 0.32, bounce: 0.14 }}
+                  aria-hidden="true"
+                />
+              ) : null}
             </button>
           ))}
         </div>

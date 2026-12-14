@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
+import { MotionConfig } from "motion/react";
 import { Shell } from "./components/Shell";
 import { RillProvider } from "./context/RillContext";
 import { Home } from "./pages/Home";
@@ -59,22 +60,24 @@ export default function App() {
     ) : (
       <div className="empty-state">
         <h1>Page not found</h1>
-        <a href="#/">Return to Rill</a>
+        <a href="#/">Return to rillX</a>
       </div>
     );
   return (
-    <RillProvider>
-      <a
-        className="skip-link"
-        href="#main-content"
-        onClick={(event) => {
-          event.preventDefault();
-          document.getElementById("main-content")?.focus();
-        }}
-      >
-        Skip to content
-      </a>
-      <Shell route={route}>{page}</Shell>
-    </RillProvider>
+    <MotionConfig reducedMotion="user">
+      <RillProvider>
+        <a
+          className="skip-link"
+          href="#main-content"
+          onClick={(event) => {
+            event.preventDefault();
+            document.getElementById("main-content")?.focus();
+          }}
+        >
+          Skip to content
+        </a>
+        <Shell route={route}>{page}</Shell>
+      </RillProvider>
+    </MotionConfig>
   );
 }

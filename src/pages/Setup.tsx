@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AnimatePresence } from "motion/react";
 import { isAddress } from "viem";
 import { useRill } from "../context/RillContext";
 import type { Review } from "../context/RillContext";
@@ -38,7 +39,7 @@ export default function Setup() {
   return (
     <>
       <PageHeading
-        title="Set up Rill V3"
+        title="Set up rillX V3"
         subtitle={`Deploy contributor payments on ${chain.name}, then share your app.`}
       />
       <div className="setup-content">
@@ -49,7 +50,7 @@ export default function Setup() {
         {data?.version === 1 || data?.version === 2 ? (
           <section className="notice">
             <span>
-              You’re using Rill V{data.version}. Your existing streams remain
+              You’re using rillX V{data.version}. Your existing streams remain
               available there. Deploy V3 below to enable batch claims, scheduled
               starts, non-cancellable streams, and PQ recipient rotation.
             </span>
@@ -57,7 +58,7 @@ export default function Setup() {
         ) : null}
         {data?.verified && data.version && data.version >= 2 ? (
           <section className="notice setup-success">
-            <h2>Rill is ready.</h2>
+            <h2>rillX is ready.</h2>
             <p>
               {data.version === 3
                 ? "The V3 contract’s code matches this app. Names, batch payouts, batch claims, scheduled starts, non-cancellable streams, and PQ recipient rotation are enabled."
@@ -69,7 +70,7 @@ export default function Setup() {
               label="Copy shareable app URL"
             />
             <a className="primary" href={share.toString()}>
-              Open Rill
+              Open rillX
             </a>
           </section>
         ) : null}
@@ -87,7 +88,7 @@ export default function Setup() {
         <div className="setup-existing">
           <h2>Use an existing deployment</h2>
           <p className="muted small">
-            Rill verifies the contract’s code before enabling payments.
+            rillX verifies the contract’s code before enabling payments.
           </p>
           <form
             onSubmit={async (event) => {
@@ -120,14 +121,20 @@ export default function Setup() {
         </div>
         {error ? <ErrorNotice message={error} /> : null}
       </div>
-      {review ? (
-        <ReviewDialog review={review} onClose={() => setReview(undefined)}>
-          <p>
-            A one-time deployment signed by your wallet. After confirmation,
-            Rill checks the code and creates your shareable app link.
-          </p>
-        </ReviewDialog>
-      ) : null}
+      <AnimatePresence>
+        {review ? (
+          <ReviewDialog
+            key="setup-review"
+            review={review}
+            onClose={() => setReview(undefined)}
+          >
+            <p>
+              A one-time deployment signed by your wallet. After confirmation,
+              rillX checks the code and creates your shareable app link.
+            </p>
+          </ReviewDialog>
+        ) : null}
+      </AnimatePresence>
     </>
   );
 }

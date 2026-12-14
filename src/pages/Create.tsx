@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, ArrowUpRight, Check, Lock, Wallet } from "lucide-react";
 import { isAddress } from "viem";
 import type { Address } from "viem";
@@ -306,29 +307,50 @@ export function Create({
           <fieldset className="duration-field">
             <legend>Unlock over</legend>
             <div className="duration-options">
-              {[
-                [60, "1 minute"],
-                [3600, "1 hour"],
-                [86400, "1 day"],
-              ].map(([seconds, label]) => (
-                <button
-                  type="button"
-                  aria-pressed={!custom && duration === seconds}
-                  key={seconds}
-                  onClick={() => {
-                    setCustom(false);
-                    setDuration(Number(seconds));
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
+              {(
+                [
+                  [60, "1 minute"],
+                  [3600, "1 hour"],
+                  [86400, "1 day"],
+                ] as const
+              ).map(([seconds, label]) => {
+                const selected = !custom && duration === seconds;
+                return (
+                  <button
+                    type="button"
+                    aria-pressed={selected}
+                    key={seconds}
+                    onClick={() => {
+                      setCustom(false);
+                      setDuration(seconds);
+                    }}
+                  >
+                    {selected ? (
+                      <motion.span
+                        layoutId="create-duration-pill"
+                        className="duration-pill"
+                        transition={{ type: "spring", duration: 0.32, bounce: 0.14 }}
+                        aria-hidden="true"
+                      />
+                    ) : null}
+                    <span className="segmented-label">{label}</span>
+                  </button>
+                );
+              })}
               <button
                 type="button"
                 aria-pressed={custom}
                 onClick={() => setCustom(true)}
               >
-                Custom
+                {custom ? (
+                  <motion.span
+                    layoutId="create-duration-pill"
+                    className="duration-pill"
+                    transition={{ type: "spring", duration: 0.32, bounce: 0.14 }}
+                    aria-hidden="true"
+                  />
+                ) : null}
+                <span className="segmented-label">Custom</span>
               </button>
             </div>
             {custom ? (
@@ -487,9 +509,15 @@ export function Create({
           </p>
         </aside>
       </div>
-      {review ? (
-        <ReviewDialog review={review} onClose={() => setReview(undefined)} />
-      ) : null}
+      <AnimatePresence>
+        {review ? (
+          <ReviewDialog
+            key="create-review"
+            review={review}
+            onClose={() => setReview(undefined)}
+          />
+        ) : null}
+      </AnimatePresence>
     </>
   );
 }

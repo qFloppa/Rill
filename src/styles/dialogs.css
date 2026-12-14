@@ -1,7 +1,18 @@
-dialog {
+.dialog-backdrop {
   position: fixed;
-  border: 1px solid var(--rule);
-  border-radius: 14px;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  padding: 20px 16px;
+  background: rgba(16, 30, 52, 0.44);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+.dialog-panel {
+  position: relative;
+  border: 1px solid rgba(226, 231, 240, 0.9);
+  border-radius: 16px;
   background: var(--bg);
   color: var(--ink);
   padding: 32px;
@@ -9,32 +20,32 @@ dialog {
   max-width: calc(100vw - 32px);
   max-height: calc(100dvh - 40px);
   overflow: auto;
-  box-shadow: 0 18px 80px #182c4818;
+  box-shadow: var(--shadow-lg), var(--inner-highlight);
+  transform-origin: center;
 }
-dialog::backdrop {
-  backdrop-filter: blur(4px);
-  background: #182c4840;
+.dialog-panel:focus {
+  outline: none;
 }
-dialog h2 {
+.dialog-panel h2 {
   font-family: var(--display);
-  font-size: 27px;
-  padding-right: 28px;
-  line-height: 1.1;
-  margin: 0 0 22px;
+  font-size: 25px;
+  padding-right: 32px;
+  line-height: 1.15;
+  margin: 0 0 20px;
 }
-dialog > p {
+.dialog-panel > p {
   margin: 16px 0;
   line-height: 1.65;
 }
-dialog > .primary,
-dialog > .secondary {
+.dialog-panel > .primary,
+.dialog-panel > .secondary {
   margin-top: 22px;
 }
-dialog > .text-button.full {
+.dialog-panel > .text-button.full {
   justify-content: center;
   margin-top: 8px;
 }
-dialog .facts {
+.dialog-panel .facts {
   border-top: 1px solid var(--rule);
   padding-top: 20px;
   margin-top: 22px;
@@ -74,34 +85,38 @@ dialog .facts {
   letter-spacing: 0;
   color: var(--muted);
 }
-dialog .full-address {
+.dialog-panel .full-address {
   font-size: 13px;
 }
-dialog .error {
+.dialog-panel .error {
   font-size: 13px;
 }
-dialog .facts dd {
+.dialog-panel .facts dd {
   max-width: 62%;
 }
+.dialog-panel textarea {
+  margin-top: 8px;
+  font-size: 12px;
+}
 @media (max-width: 760px) {
-  dialog {
+  .dialog-panel {
     padding: 26px 22px;
-    border-radius: 14px;
+    border-radius: 16px;
     width: calc(100vw - 32px);
     max-height: calc(100dvh - 32px);
   }
-  dialog h2 {
-    font-size: 25px;
+  .dialog-panel h2 {
+    font-size: 23px;
     margin-bottom: 18px;
   }
   .review-amount {
     font-size: 34px;
   }
-  dialog .facts {
+  .dialog-panel .facts {
     font-size: 12px;
   }
-  dialog > .primary,
-  dialog > .secondary {
+  .dialog-panel > .primary,
+  .dialog-panel > .secondary {
     white-space: normal;
   }
 }

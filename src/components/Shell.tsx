@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { ReactNode } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import {
   ArrowLeft,
   ArrowRightLeft,
@@ -72,18 +73,31 @@ export function Shell({
     },
     { href: "/activity", label: "Activity", icon: Clock3, selected: activity },
   ];
-  const navigation = (
+  const renderNavigation = (mobile: boolean) => (
     <nav aria-label="Main navigation">
-      {links.map(({ href, label, icon: Icon, selected }) => (
+      {links.map(({ href, label, icon: Icon, selected }, index) => (
         <a
           key={href}
           href={`#${href}`}
           className={selected ? "selected" : ""}
           aria-current={selected ? "page" : undefined}
           onClick={() => setMenu(false)}
+          style={
+            mobile
+              ? { transitionDelay: `${index * 20}ms` }
+              : undefined
+          }
         >
+          {!mobile && selected ? (
+            <motion.span
+              layoutId="sidebar-active-pill"
+              className="nav-active-pill"
+              transition={{ type: "spring", duration: 0.34, bounce: 0.12 }}
+              aria-hidden="true"
+            />
+          ) : null}
           <Icon size={17} />
-          {label}
+          <span className="nav-label">{label}</span>
         </a>
       ))}
     </nav>
@@ -92,13 +106,15 @@ export function Shell({
     <div className="app-shell">
       <aside className="sidebar">
         <a className="wordmark" href="#/" aria-label="rillX">
-          <RillMark className="brand-symbol" />
+          <span className="brand-symbol-wrap">
+            <RillMark className="brand-symbol" />
+          </span>
           <span className="wordmark-text" aria-hidden="true">
             rill<span className="wordmark-x">X</span>
           </span>
         </a>
         <span className="brand-caption">Contributor payments</span>
-        {navigation}
+        {renderNavigation(false)}
         <div className="rail-bottom">
           <button className="text-button" onClick={() => setHelp(true)}>
             How streams work
@@ -113,7 +129,9 @@ export function Shell({
       <div className="app-main">
         <header className="app-header">
           <a className="wordmark mobile-logo" href="#/" aria-label="rillX">
-            <RillMark className="brand-symbol" />
+            <span className="brand-symbol-wrap">
+              <RillMark className="brand-symbol" />
+            </span>
             <span className="wordmark-text" aria-hidden="true">
               rill<span className="wordmark-x">X</span>
             </span>
@@ -158,7 +176,28 @@ export function Shell({
             </button>
           </div>
         </header>
-        {menu ? <div className="mobile-nav" id="mobile-navigation">{navigation}</div> : null}
+        <AnimatePresence initial={false}>
+          {menu ? (
+            <motion.div
+              key="mobile-nav"
+              className="mobile-nav"
+              id="mobile-navigation"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{
+                opacity: 1,
+                height: "auto",
+                transition: { duration: 0.24, ease: [0.32, 0.72, 0, 1] },
+              }}
+              exit={{
+                opacity: 0,
+                height: 0,
+                transition: { duration: 0.16, ease: [0.32, 0.72, 0, 1] },
+              }}
+            >
+              <div className="mobile-nav-inner">{renderNavigation(true)}</div>
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
         <main id="main-content" tabIndex={-1}>
           {route.startsWith("/streams/") ? (
             <a className="mobile-back" href="#/streams">
@@ -226,33 +265,36 @@ export function Shell({
         </footer>
       </div>
       <WalletDialogs />
-      {help ? (
-        <Dialog
-          title="A payment. A little at a time."
-          onClose={() => setHelp(false)}
-        >
-          <p>
-            Fund a payment once. QMS stays in the stream contract and unlocks
-            for the recipient as time passes.
-          </p>
-          <p>
-            The recipient can withdraw available QMS whenever they’re ready. The
-            sender can cancel before the stream ends: unlocked QMS stays with
-            the recipient, and the rest returns to the sender.
-          </p>
-          <p className="muted">
-            The one-minute trial sends 1 test QMS to your own wallet over 60
-            seconds. Network fees are paid separately.
-          </p>
-          <a
-            className="primary full"
-            href="#/create?trial=1"
-            onClick={() => setHelp(false)}
+      <AnimatePresence>
+        {help ? (
+          <Dialog
+            key="help-dialog"
+            title="A payment. A little at a time."
+            onClose={() => setHelp(false)}
           >
-            Try a 1-minute stream
-          </a>
-        </Dialog>
-      ) : null}
+            <p>
+              Fund a payment once. QMS stays in the stream contract and unlocks
+              for the recipient as time passes.
+            </p>
+            <p>
+              The recipient can withdraw available QMS whenever they’re ready. The
+              sender can cancel before the stream ends: unlocked QMS stays with
+              the recipient, and the rest returns to the sender.
+            </p>
+            <p className="muted">
+              The one-minute trial sends 1 test QMS to your own wallet over 60
+              seconds. Network fees are paid separately.
+            </p>
+            <a
+              className="primary full"
+              href="#/create?trial=1"
+              onClick={() => setHelp(false)}
+            >
+              Try a 1-minute stream
+            </a>
+          </Dialog>
+        ) : null}
+      </AnimatePresence>
     </div>
   );
 }
