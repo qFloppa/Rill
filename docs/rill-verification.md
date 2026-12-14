@@ -1,6 +1,20 @@
-# Rill implementation and verification
+# rillX implementation and verification
 
-The current **V2** contract is deployed on QMS Testnet and its source and ABI are published on QMSScan. The V2 evidence is recorded first; the original V1 release notes remain below for historical reference.
+The current **V3** contract is deployed on QMS Testnet and its source and ABI are published on QMSScan. The V3 evidence is recorded first; the earlier V2 and V1 release notes remain below for historical reference.
+
+## V3 deployment and explorer verification
+
+- Contract: [`0xC5E637beAAbDb0C92177f9903Ed340752aAe7876`](https://testnet.qmsscan.io/address/0xC5E637beAAbDb0C92177f9903Ed340752aAe7876?tab=contract).
+- Deployment: [`0xc40bd90bdf0a6e6a6398dc0b35ebaa084489608ecb39f36080b065c6c55df7b2`](https://testnet.qmsscan.io/tx/0xc40bd90bdf0a6e6a6398dc0b35ebaa084489608ecb39f36080b065c6c55df7b2), block `126195`, December 14, 2026 at `20:37:22 UTC`.
+- Network: QMS Testnet, chain ID `19480`.
+- Runtime hash: `0x94e58cb16c4bafdfe1fecd78036526894a282ee91665091225f4ffe1edfc2f01`.
+- Compiler: `v0.8.38+commit.1835d247`; EVM target `paris`; optimizer enabled with 200 runs.
+- Metadata: `bytecodeHash: "none"`, `appendCBOR: false`; no constructor arguments or external libraries. Source license: MIT.
+- QMSScan verification completed at `2026-12-14T20:48:46.242945Z`, using the Solidity standard JSON input endpoint (`POST /api/v2/smart-contracts/<address>/verification/via/standard-input`) and the exact `contracts/RillStream.sol` source.
+
+Both creation and deployed runtime bytecode on QMSScan match `contracts/artifacts/RillStream.json` byte-for-byte. As with V1 and V2, the build omits CBOR compiler metadata (`bytecodeHash: "none"`, `appendCBOR: false`), so Blockscout labels the match **verified (partial match)** (`is_verified: true`, `is_partially_verified: true`) even though the complete creation and runtime bytecode match. Because the explorer's standard flattened-code form does not expose `appendCBOR: false`, V3 verification uses the Standard JSON Input endpoint. This is source verification, not a security audit.
+
+The example environment now selects V3. Previously funded V1 and V2 streams remain accessible through their original contract URLs.
 
 ## V2 deployment and explorer verification
 
