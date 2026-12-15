@@ -591,4 +591,4 @@ export const rillAbi = [
   }
 ] as const;
 
-export const rillRuntimeHash = '0x94e58cb16c4bafdfe1fecd78036526894a282ee91665091225f4ffe1edfc2f01' as const;
+export const rillRuntimeHash = '0x731f22c5a1d240c6d65041d265bd84763f5e120a93dd16e7a5be74e323239bbf' as const;

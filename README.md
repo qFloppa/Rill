@@ -50,7 +50,7 @@ Previous deployments remain supported:
 
 The client accepts all known V1, V2, and V3 runtime hashes and gates V2/V3 calls by detected contract version. Existing funds remain at their original contract addresses; new deployments do not migrate balances.
 
-Expected V3 runtime hash: `0x94e58cb16c4bafdfe1fecd78036526894a282ee91665091225f4ffe1edfc2f01`.
+Expected V3 runtime hash (current build with IPFS metadata): `0x731f22c5a1d240c6d65041d265bd84763f5e120a93dd16e7a5be74e323239bbf` (earlier no-metadata V3 hash `0x94e58cb16c4bafdfe1fecd78036526894a282ee91665091225f4ffe1edfc2f01` is also accepted).
 
 ## Quick start
 
@@ -156,7 +156,7 @@ The published V3 deployment is ready to use. To create another instance:
 3. Select **Review deployment**, then confirm in your wallet.
 4. Wait for the receipt and runtime-code check, then copy the shareable URL.
 
-The setup route is kept out of the main sidebar and remains directly reachable at `/#/setup`. The shareable URL selects the new address; configure `VITE_STREAM_CONTRACT_ADDRESS` and rebuild your hosted site to make it the default for other visitors. Existing V1 and V2 links continue to work. Separate deployments require their own explorer source verification via QMSScan's Standard JSON Input endpoint (`bytecodeHash: "none"`, `appendCBOR: false`).
+The setup route is kept out of the main sidebar and remains directly reachable at `/#/setup`. The shareable URL selects the new address; configure `VITE_STREAM_CONTRACT_ADDRESS` and rebuild your hosted site to make it the default for other visitors. Existing V1, V2, and earlier V3 links continue to work. Separate deployments include default Solidity IPFS CBOR metadata (`solc 0.8.38`, `paris`, optimizer enabled with `200` runs) so they verify as a full match on QMSScan.
 
 An optional `npm run deploy` command accepts `RILL_RPC_URL` and `RILL_PRIVATE_KEY` through the local process environment. It defaults to QMS Testnet and rejects unexpected chains. Disposable unlocked Anvil accounts require `RILL_ALLOW_LOCAL_CHAIN=true` and `RILL_LOCAL_ACCOUNT` with a loopback RPC. Wallet keys belong only in the wallet or local process environment, never in `VITE_*` variables or committed files.
 

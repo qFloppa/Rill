@@ -19,7 +19,6 @@ for (const name of [
 const settings = {
   optimizer: { enabled: true, runs: 200 },
   evmVersion: "paris",
-  metadata: { bytecodeHash: "none", appendCBOR: false },
   outputSelection: {
     "*": {
       "*": [

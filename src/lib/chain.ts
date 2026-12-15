@@ -9,6 +9,9 @@ export const legacyRuntimeHash =
   "0xf2c103e279572ac31806764e3b405b9e4c43651d3d4ac3356d818d0b21cc9b27";
 export const v2RuntimeHash =
   "0xc1ac6dc9a1118b881e5066ce04c339dbc7f9592953e29dfc9c6b408e04942b20";
+// Earlier V3 build compiled without CBOR metadata (bytecodeHash: "none", appendCBOR: false).
+const v3NoMetadataRuntimeHash =
+  "0x94e58cb16c4bafdfe1fecd78036526894a282ee91665091225f4ffe1edfc2f01";
 // QMS Testnet redeployment, reproduced from RillStream.sol compiled as rill.sol
 // with solc 0.8.38, Osaka, the optimizer disabled, and IPFS metadata.
 const qmsRedeploymentRuntimeHash =
@@ -27,7 +30,7 @@ export async function inspectContract(address: string, blockNumber?: bigint) {
     );
   const hash = code ? keccak256(code) : undefined;
   const version =
-    hash === rillRuntimeHash
+    hash === rillRuntimeHash || hash === v3NoMetadataRuntimeHash
       ? 3
       : hash === v2RuntimeHash || hash === qmsRedeploymentRuntimeHash
         ? 2
